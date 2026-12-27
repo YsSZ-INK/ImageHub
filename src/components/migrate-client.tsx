@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Lightbox } from "@/components/lightbox";
 import { formatBytes, videoCoverSrc } from "@/lib/utils";
 import { markerLabel, markerBadgeClass } from "@/lib/markers";
-import type { MigrationStatus } from "@/server/migration.service";
+import type { MigrationPace, MigrationStatus } from "@/server/migration.service";
 import type { ImageDTO } from "@/server/image.service";
 
 export type MarkerOpt = { marker: string; label: string };
@@ -46,6 +46,8 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
   // 跨页保存勾选（id → 条目），翻页不丢
   const [checked, setChecked] = useState<Map<string, MItem>>(new Map());
   const [migrateAll, setMigrateAll] = useState(false); // 勾上表示迁移该位置全部图片
+  // 迁移节奏：小核 VPS 上默认慢速（每张间隔 0.5 秒），避免迁移把整机 CPU/磁盘打满
+  const [pace, setPace] = useState<MigrationPace>("slow");
   const [status, setStatus] = useState<MigrationStatus>(initialStatus);
   const [starting, setStarting] = useState(false);
   // 灯箱预览：与「我的图片」一致，视频可直接播放、图片可放大查看
@@ -160,7 +162,7 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
       const res = await fetch("/api/admin/storage/migrate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to, ...(migrateAll ? {} : { ids: [...checked.keys()] }) }),
+        body: JSON.stringify({ from, to, pace, ...(migrateAll ? {} : { ids: [...checked.keys()] }) }),
       });
       const json = await res.json();
       if (json.ok) {
@@ -238,6 +240,14 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
               <Checkbox checked={migrateAll} onCheckedChange={(v) => setMigrateAll(v === true)} />
               迁移该位置全部 {total} 张（不限勾选）
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">速度</span>
+              <select className={selectCls} value={pace} onChange={(e) => setPace(e.target.value as MigrationPace)} disabled={running}>
+                <option value="slow">慢速 · 每张间隔 0.5 秒（推荐）</option>
+                <option value="gentle">极慢 · 每张间隔 1.5 秒</option>
+                <option value="fast">标准 · 不间隔</option>
+              </select>
+            </label>
             <Button onClick={start} disabled={starting || running || !to || from === to} className="ml-auto">
               {starting ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
               发起迁移{migrateAll ? `（全部 ${total} 张）` : checked.size > 0 ? `（已选 ${checked.size} 张）` : ""}
@@ -260,6 +270,11 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
               </span>
             </div>
             <Progress value={status.total > 0 ? (status.done / status.total) * 100 : 0} />
+            {status.running && status.paceMs > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {status.pace === "gentle" ? "极慢" : "慢速"}模式：每张之间间隔 {status.paceMs / 1000} 秒，迁移期间站点可正常访问
+              </p>
+            )}
             {status.errors.length > 0 && (
               <div className="max-h-32 space-y-1 overflow-y-auto rounded-md bg-destructive/10 p-2 text-xs text-destructive">
                 {status.errors.map((e, i) => (
