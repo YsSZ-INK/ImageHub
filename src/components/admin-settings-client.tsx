@@ -230,7 +230,17 @@ export function AdminSettingsClient() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   // R2 连接测试
-  const [r2Testing, setR2Testing] = useState(false);
+  // 正在测试连接的槽位下标集合：每个桶的按钮只反映自己那一个的状态，
+  // 点某个桶的「测试连接」不会让其他桶的按钮一起转圈/禁用
+  const [r2Testing, setR2Testing] = useState<Set<number>>(new Set());
+  const markTesting = (index: number | undefined, on: boolean) =>
+    setR2Testing((prev) => {
+      if (index == null) return prev;
+      const next = new Set(prev);
+      if (on) next.add(index);
+      else next.delete(index);
+      return next;
+    });
   // 各存储桶读路径探测延迟（毫秒，key 为槽位下标）：null 表示未测/不可用
   const [r2Latency, setR2Latency] = useState<Record<number, number | null>>({});
   // 正在内联编辑显示名的槽位下标（null = 没有在编辑）
@@ -488,7 +498,7 @@ export function AdminSettingsClient() {
       toast.error("请按该存储类型填全必填项与密钥（R2：Account ID；OSS/COS：Region；S3 兼容：端点）");
       return;
     }
-    setR2Testing(true);
+    markTesting(slotIndex, true);
     try {
       const res = await fetch("/api/admin/storage/test", {
         method: "POST",
@@ -507,7 +517,7 @@ export function AdminSettingsClient() {
     } catch {
       toast.error("连接请求失败，请检查网络");
     } finally {
-      setR2Testing(false);
+      markTesting(slotIndex, false);
     }
   }
 
@@ -1041,8 +1051,8 @@ export function AdminSettingsClient() {
         )}
 
         <div className="flex flex-wrap items-end gap-3">
-          <Button variant="outline" onClick={() => testR2(s, i)} disabled={r2Testing}>
-            {r2Testing ? <Loader2 className="animate-spin" /> : null} 测试连接
+          <Button variant="outline" onClick={() => testR2(s, i)} disabled={r2Testing.has(i)}>
+            {r2Testing.has(i) ? <Loader2 className="animate-spin" /> : null} 测试连接
           </Button>
           {latMs != null && (
             <span
