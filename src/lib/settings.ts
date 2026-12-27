@@ -87,7 +87,7 @@ const DEFAULTS: SiteSettings = {
 
 let cache: { value: SiteSettings; expiresAt: number } | null = null;
 
-// 从 JSON 数组解析槽位列表，容忍脏数据
+// 从 JSON 数组解析槽位列表，容忍脏数据；Secret 落库为密文，取出时解密（兼容旧明文）
 function parseR2Slots(raw: string | undefined): R2SlotConfig[] | null {
   if (!raw) return null;
   try {
@@ -97,7 +97,7 @@ function parseR2Slots(raw: string | undefined): R2SlotConfig[] | null {
       type: v?.type === "oss" || v?.type === "cos" || v?.type === "s3" || v?.type === "r2" ? v.type : undefined,
       accountId: typeof v?.accountId === "string" ? v.accountId : "",
       accessKeyId: typeof v?.accessKeyId === "string" ? v.accessKeyId : "",
-      secretAccessKey: typeof v?.secretAccessKey === "string" ? v.secretAccessKey : "",
+      secretAccessKey: decryptSecret(typeof v?.secretAccessKey === "string" ? v.secretAccessKey : ""),
       bucket: typeof v?.bucket === "string" ? v.bucket : "",
       endpoint: typeof v?.endpoint === "string" ? v.endpoint : "",
       region: typeof v?.region === "string" ? v.region : "",
@@ -139,13 +139,13 @@ export async function getSettings(): Promise<SiteSettings> {
         {
           accountId: map.get("r2AccountId") ?? "",
           accessKeyId: map.get("r2AccessKeyId") ?? "",
-          secretAccessKey: map.get("r2SecretAccessKey") ?? "",
+          secretAccessKey: decryptSecret(map.get("r2SecretAccessKey")),
           bucket: map.get("r2Bucket") ?? "",
         },
         {
           accountId: map.get("r2bAccountId") ?? "",
           accessKeyId: map.get("r2bAccessKeyId") ?? "",
-          secretAccessKey: map.get("r2bSecretAccessKey") ?? "",
+          secretAccessKey: decryptSecret(map.get("r2bSecretAccessKey")),
           bucket: map.get("r2bBucket") ?? "",
         },
       ].filter((s) => s.accountId || s.bucket);
@@ -163,7 +163,8 @@ export async function getSettings(): Promise<SiteSettings> {
       smtpPort: Number(map.get("smtpPort") ?? 0),
       smtpSecure: (map.get("smtpSecure") ?? "true") === "true",
       smtpUser: map.get("smtpUser") ?? "",
-      smtpPass: map.get("smtpPass") ?? "",
+      // 授权码落库为密文（旧实例是明文，decryptSecret 对无前缀值原样返回）
+      smtpPass: decryptSecret(map.get("smtpPass")),
       smtpFrom: map.get("smtpFrom") ?? "",
       redisSlots,
       redisMode: map.get("redisMode") === "balance" ? "balance" : "failover",
@@ -186,9 +187,11 @@ export async function saveSettings(patch: Partial<SiteSettings>) {
   const entries = Object.entries(rest)
     .filter(([k]) => k !== "hasSmtpPass" && k !== "hasRedisUrl")
     .map(([k, v]) => ({ key: k, value: String(v) }));
-  // Redis 地址落库前加密（enc:v1:... 前缀标记，getSettings 读取时自动解密）
+  // 密钥类单值字段落库前统一加密（enc:v1: 前缀标记，getSettings 读取时自动解密）：
+  // 数据库或备份文件泄露时，拿到的只是密文而非可用的邮件/Redis 凭据
+  const SECRET_KEYS = new Set(["smtpPass", "redisUrl"]);
   for (const e of entries) {
-    if (e.key === "redisUrl" && e.value && !e.value.startsWith("enc:v1:")) {
+    if (SECRET_KEYS.has(e.key) && e.value && !e.value.startsWith("enc:v1:")) {
       e.value = encryptSecret(e.value);
     }
   }
@@ -207,9 +210,17 @@ export async function saveSettings(patch: Partial<SiteSettings>) {
     entries.push({ key: "redisUrl", value: slots[0]?.url ?? "" });
   }
   if (r2Slots) {
-    const slots = r2Slots.map(({ hasSecret: _omit, ...slot }) => slot);
+    // Secret 逐槽加密后落库（明文只在内存里流转，读取路径 parseR2Slots 负责解密）
+    const slots = r2Slots.map(({ hasSecret: _omit, ...slot }) => ({
+      ...slot,
+      secretAccessKey:
+        slot.secretAccessKey && !slot.secretAccessKey.startsWith("enc:v1:")
+          ? encryptSecret(slot.secretAccessKey)
+          : slot.secretAccessKey,
+    }));
     entries.push({ key: "r2Slots", value: JSON.stringify(slots) });
-    // 首槽同步进旧版单槽字段，保持向下兼容（旧版本代码仍能读到 R2 一的配置）
+    // 首槽同步进旧版单槽字段，保持向下兼容（旧版本代码仍能读到 R2 一的配置）；
+    // 此时 secretAccessKey 已是密文，旧字段直接复用同一份密文
     const s0 = slots[0] ?? EMPTY_SLOT;
     entries.push(
       { key: "r2AccountId", value: s0.accountId },
@@ -222,6 +233,57 @@ export async function saveSettings(patch: Partial<SiteSettings>) {
     await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
   }
   cache = null;
+}
+
+/**
+ * 启动时把历史明文密钥原地升级为密文（幂等）。
+ * 旧版本只加密了 Redis 地址，R2 Secret / SMTP 授权码一直以明文躺在 Setting 表里，
+ * 备份文件也会原样带出。这里在服务启动时补一次，正常情况（已是密文）只有一次只读查询。
+ * AUTH_SECRET 缺失时加密会抛错，整体跳过以免影响启动。
+ */
+export async function encryptLegacySecrets(): Promise<void> {
+  const rows = await prisma.setting.findMany({ select: { key: true, value: true } });
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const updates: { key: string; value: string }[] = [];
+  // 已经是密文（enc:v1: 前缀）或空值的不重复处理
+  const enc = (v: string | undefined): string | null => (v && !v.startsWith("enc:v1:") ? encryptSecret(v) : null);
+
+  try {
+    // 单值密钥字段
+    for (const key of ["smtpPass", "r2SecretAccessKey", "r2bSecretAccessKey", "redisUrl"]) {
+      const next = enc(map.get(key));
+      if (next) updates.push({ key, value: next });
+    }
+    // 数组型（JSON）：r2Slots[].secretAccessKey / redisSlots[].url
+    for (const [key, field] of [
+      ["r2Slots", "secretAccessKey"],
+      ["redisSlots", "url"],
+    ] as const) {
+      const raw = map.get(key);
+      if (!raw) continue;
+      try {
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) continue;
+        let changed = false;
+        const next = arr.map((v: Record<string, unknown>) => {
+          const cur = typeof v?.[field] === "string" ? (v[field] as string) : "";
+          const e = enc(cur);
+          if (!e) return v;
+          changed = true;
+          return { ...v, [field]: e };
+        });
+        if (changed) updates.push({ key, value: JSON.stringify(next) });
+      } catch {
+        // 脏 JSON：跳过，不影响其他字段
+      }
+    }
+    for (const u of updates) {
+      await prisma.setting.update({ where: { key: u.key }, data: { value: u.value } });
+    }
+    if (updates.length) cache = null;
+  } catch (e) {
+    console.error("[settings] 历史明文密钥加密失败（AUTH_SECRET 未设置？）:", e);
+  }
 }
 
 // 脱敏：密钥类字段永不下发浏览器（置空 + has* 标记表示「服务端已存有，留空提交即保持不变」）

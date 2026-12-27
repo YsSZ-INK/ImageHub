@@ -2,6 +2,8 @@
 // 会话元数据存 UploadSession 表，分片数据落盘 storage/.chunks/{id}/{i}.part
 // 内存占用恒为单片（5MB）：合并阶段流式算 sha256 并拼接，视频流式入存储，图片全量走处理流水线
 import { promises as fs, createReadStream, createWriteStream } from "fs";
+import { Transform } from "stream";
+import { pipeline } from "stream/promises";
 import path from "path";
 import { createHash } from "crypto";
 import { prisma } from "@/lib/db";
@@ -86,21 +88,25 @@ export async function initChunkUpload(
   await cleanupExpiredSessions();
   // 创建会话时预检配额与并行会话数：若拖到 complete 才查配额，可并行创建大量会话、
   // 囤积磁盘分片后永不 complete，白占磁盘与内存元数据。
-  const [used, openSessions] = await Promise.all([
+  // 未完成会话已声明的字节（.chunks 暂存）一并计入配额：否则同一用户可用 3 个会话
+  // 各占满一个配额，把磁盘用量放大到 3 倍
+  const [used, openSessions, pending] = await Promise.all([
     localUsageOf(user.id),
     prisma.uploadSession.count({ where: { userId: user.id } }),
+    prisma.uploadSession.aggregate({ where: { userId: user.id }, _sum: { size: true } }),
   ]);
   if (openSessions >= 3) {
     throw new AppError("并行上传会话过多（上限 3），请先完成或等待未完成会话过期", 429);
   }
-  if (Number(used) + input.size > Number(user.storageQuota)) {
+  const pendingBytes = Number(pending._sum.size ?? 0);
+  if (Number(used) + pendingBytes + input.size > Number(user.storageQuota)) {
     throw new AppError("存储配额不足，请清理空间或联系管理员", 413);
   }
   const s = await prisma.uploadSession.create({
     data: {
       userId: user.id,
       filename: (input.filename || "file").replace(/[\\/:*?"<>|\r\n]+/g, "_").slice(0, 200),
-      size: input.size,
+      size: BigInt(input.size),
       mimeType: (input.mimeType || "").slice(0, 100),
       totalChunks: input.totalChunks,
       albumId: input.albumId ?? null,
@@ -125,7 +131,7 @@ export async function putChunk(user: User, id: string, index: number, buf: Buffe
 // 断点续传查询：已落盘的分片下标
 export async function listReceivedChunks(user: User, id: string) {
   const s = await ownSession(id, user);
-  return { totalChunks: s.totalChunks, size: s.size, filename: s.filename, received: await listPartIndices(chunkDir(id)) };
+  return { totalChunks: s.totalChunks, size: Number(s.size), filename: s.filename, received: await listPartIndices(chunkDir(id)) };
 }
 
 // 合并入库：流式拼 sha256 + 写合并临时文件（内存恒为单片）
@@ -149,30 +155,38 @@ export async function completeChunkUpload(
   const ws = createWriteStream(mergedPath);
   try {
     for (let i = 0; i < s.totalChunks; i++) {
-      await new Promise<void>((resolve, reject) => {
-        const rs = createReadStream(path.join(chunkDir(id), `${i}.part`));
-        rs.on("data", (c: Buffer | string) => {
-          const b = typeof c === "string" ? Buffer.from(c) : c;
-          total += b.length;
-          hash.update(b);
-        });
-        rs.on("error", () => {
-          ws.destroy();
-          reject(new AppError(`第 ${i + 1} 片不可读，请重新上传该片`, 400));
-        });
-        rs.on("end", resolve);
-        rs.pipe(ws, { end: false });
+      const rs = createReadStream(path.join(chunkDir(id), `${i}.part`));
+      // 用 transform 边算 sha256 / 总字节数边转发。pipeline 会等到「本片数据全部写入完成」
+      // 才 resolve，且任一端出错都会销毁另一侧并 reject——原实现只在循环结束后才挂 ws 的
+      // error 监听，中途磁盘写失败（如磁盘满）会变成未捕获的 'error' 事件直接打掉进程
+      const meter = new Transform({
+        transform(chunk: Buffer, _enc, cb) {
+          total += chunk.length;
+          hash.update(chunk);
+          cb(null, chunk);
+        },
       });
+      try {
+        await pipeline(rs, meter, ws, { end: false });
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException)?.code;
+        throw new AppError(
+          code === "ENOENT" ? `第 ${i + 1} 片不可读，请重新上传该片` : `第 ${i + 1} 片合并失败，请重试`,
+          code === "ENOENT" ? 400 : 500
+        );
+      }
     }
     await new Promise<void>((resolve, reject) => {
       ws.on("error", reject);
       ws.end(resolve);
     });
   } catch (err) {
+    // pipeline 失败时已销毁 ws，这里再兜一次，避免残留文件句柄
+    ws.destroy();
     if (err instanceof AppError) throw err;
     throw new AppError("合并分片失败，请重试", 500);
   }
-  if (total !== s.size) {
+  if (total !== Number(s.size)) {
     await cleanupSession(id);
     throw new AppError("合并后大小与声明不符，请重新上传", 400);
   }
@@ -235,7 +249,7 @@ export async function completeChunkUpload(
       thumbKey: processed.thumbKey,
       storage: processed.storage,
       mimeType: processed.mimeType,
-      size: processed.size,
+      size: BigInt(processed.size),
       width: processed.width,
       height: processed.height,
       sha256: processed.sha256,

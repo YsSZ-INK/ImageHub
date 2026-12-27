@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
 import { createReadStream } from "fs";
-import { Readable } from "stream";
+import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import { c as tarCreate, x as tarExtract } from "tar";
 import { prisma } from "@/lib/db";
@@ -19,6 +19,12 @@ import { AppError } from "@/lib/api";
  */
 
 const BACKUP_MAGIC = { app: "imagehub", version: 1 } as const;
+
+// 还原上限：备份上传是超级管理员专属入口，但仍要防「超大压缩包 / 解压炸弹 / 海量小文件」把磁盘打满。
+// 两项都在写入前（filter 阶段）判定，超限即中止，数据库与现有存储文件保持原样
+const MAX_ARCHIVE_BYTES = 8 * 1024 ** 3; // 压缩包本身 8GB
+const MAX_EXTRACTED_BYTES = 64 * 1024 ** 3; // 解压后 64GB
+const MAX_ENTRIES = 200_000; // 条目数（海量小文件会耗尽 inode）
 
 // JSON 序列化：BigInt → 字符串（User.storageQuota / storageUsed）
 function jsonSafe(value: unknown): string {
@@ -88,9 +94,15 @@ export async function createBackupFile(): Promise<{
       "utf8"
     );
     // 存储目录 → files/**（目录不存在时跳过）
+    // 跳过 .chunks（未完成的分片暂存）、.rawcache/.thumbs（可重建的派生缓存）：
+    // 这些既不是用户数据，又会把备份体积撑大数倍；还原后按需重建
     const root = storageRoot();
+    const SKIP_DIRS = new Set([".chunks", ".rawcache", ".thumbs"]);
     if (await pathExists(root)) {
-      await fs.cp(root, path.join(staging, "files"), { recursive: true });
+      await fs.cp(root, path.join(staging, "files"), {
+        recursive: true,
+        filter: (src) => !SKIP_DIRS.has(path.basename(src)),
+      });
     } else {
       await fs.mkdir(path.join(staging, "files"), { recursive: true });
     }
@@ -120,8 +132,39 @@ export async function restoreBackup(body: ReadableStream): Promise<{
 }> {
   const staging = await fs.mkdtemp(path.join(os.tmpdir(), "ihrestore-"));
   try {
-    // 流式解包（tar.x 自动识别 gzip）
-    await pipeline(Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]), tarExtract({ cwd: staging }));
+    // 流式解包（tar.x 自动识别 gzip）：入流量与解压规模都要设上限
+    let received = 0;
+    const meter = new Transform({
+      transform(chunk: Buffer, _enc, cb) {
+        received += chunk.length;
+        if (received > MAX_ARCHIVE_BYTES) {
+          cb(new AppError(`备份文件超过上限 ${Math.round(MAX_ARCHIVE_BYTES / 1024 ** 3)}GB`, 413));
+          return;
+        }
+        cb(null, chunk);
+      },
+    });
+    // filter 在条目数据写入磁盘之前调用：超限的条目直接不落盘，并在解包结束后统一报错
+    let entries = 0;
+    let declared = 0;
+    let overLimit: string | null = null;
+    const unpack = tarExtract({
+      cwd: staging,
+      filter: (_p, entry) => {
+        entries += 1;
+        declared += entry.size ?? 0;
+        if (entries > MAX_ENTRIES) overLimit = `备份条目数超过上限（${MAX_ENTRIES}）`;
+        else if (declared > MAX_EXTRACTED_BYTES) overLimit = "备份解压后体积超过上限";
+        return overLimit === null;
+      },
+    });
+    try {
+      await pipeline(Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]), meter, unpack);
+    } catch (e) {
+      if (e instanceof AppError) throw e;
+      throw new AppError("备份文件解压失败（文件损坏或不是 .tar.gz）", 400);
+    }
+    if (overLimit) throw new AppError(`${overLimit}，已中止还原（现有数据未变动）`, 413);
 
     // 校验备份文件
     const metaPath = path.join(staging, "backup.json");
@@ -157,10 +200,14 @@ export async function restoreBackup(body: ReadableStream): Promise<{
           storageQuota: BigInt(String(u.storageQuota ?? "0")),
           storageUsed: BigInt(String(u.storageUsed ?? "0")),
         }));
+        const images = (rows.images as Record<string, unknown>[]).map((i) => ({
+          ...i,
+          size: BigInt(String(i.size ?? "0")),
+        }));
         await tx.user.createMany({ data: users as never });
         await tx.album.createMany({ data: rows.albums as never });
         await tx.post.createMany({ data: rows.posts as never });
-        await tx.image.createMany({ data: rows.images as never });
+        await tx.image.createMany({ data: images as never });
         await tx.apiToken.createMany({ data: rows.apiTokens as never });
         await tx.token.createMany({ data: rows.tokens as never });
         await tx.setting.createMany({ data: rows.settings as never });
@@ -170,17 +217,37 @@ export async function restoreBackup(body: ReadableStream): Promise<{
       { timeout: 120_000, maxWait: 10_000 }
     );
 
-    // 替换存储文件：先清空再写回（数据库已恢复，文件以备份为准）
+    // 替换存储文件：旧内容先整体挪到存储卷内的临时目录，写入新内容成功后再删；
+    // 中途失败则把旧内容搬回原处，避免出现「数据库已还原、文件却半新半旧」。
+    // 临时目录只能放在 storageRoot 之内：生产环境 storage 是挂载卷，跨文件系统 rename 会 EXDEV
     const root = storageRoot();
     await fs.mkdir(root, { recursive: true });
-    for (const entry of await fs.readdir(root)) {
-      await fs.rm(path.join(root, entry), { recursive: true, force: true });
-    }
-    let files = 0;
+    const retired = path.join(root, `.restore-old-${Date.now()}`);
     const src = path.join(staging, "files");
-    if (await pathExists(src)) {
-      await fs.cp(src, root, { recursive: true });
-      files = (await countFiles(root)).total;
+    let files = 0;
+    await fs.mkdir(retired, { recursive: true });
+    const moved: string[] = [];
+    try {
+      // 先数好备份内的文件数（不能数 root：临时目录也在 root 内）
+      if (await pathExists(src)) files = (await countFiles(src)).total;
+      for (const entry of await fs.readdir(root)) {
+        if (entry === path.basename(retired)) continue;
+        await fs.rename(path.join(root, entry), path.join(retired, entry));
+        moved.push(entry);
+      }
+      if (await pathExists(src)) await fs.cp(src, root, { recursive: true });
+      await fs.rm(retired, { recursive: true, force: true });
+    } catch (e) {
+      // 回滚：清掉写了一半的新内容，再把旧内容搬回原位
+      for (const entry of await fs.readdir(root)) {
+        if (entry === path.basename(retired)) continue;
+        await fs.rm(path.join(root, entry), { recursive: true, force: true }).catch(() => {});
+      }
+      for (const entry of moved) {
+        await fs.rename(path.join(retired, entry), path.join(root, entry)).catch(() => {});
+      }
+      await fs.rm(retired, { recursive: true, force: true }).catch(() => {});
+      throw e;
     }
     return { counts: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.length])), files };
   } finally {

@@ -1,29 +1,11 @@
-import { NextResponse } from "next/server";
-import { handle, AppError } from "@/lib/api";
-import { getCurrentUser } from "@/lib/session";
-import { getImageForView } from "@/server/image.service";
-import { getStorageFor } from "@/lib/storage";
+import { handle } from "@/lib/api";
+import { serveMediaFile } from "@/server/media-file.service";
 
 export const runtime = "nodejs";
 
-// 受保护下载：未登录 401；带 attachment 头
-export const GET = handle(async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
-  const viewer = await getCurrentUser();
-  if (!viewer) return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 });
-
+// 受保护下载：未登录 401；带 attachment 头。
+// 复用 raw 的流式/Range 实现——整文件读进 Buffer 会让大视频下载直接把进程内存打满
+export const GET = handle(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
-  const img = await getImageForView(id, viewer);
-  let buf: Buffer;
-  try {
-    buf = await (await getStorageFor(img.storage)).get(img.storageKey);
-  } catch {
-    throw new AppError("文件缺失", 404);
-  }
-  return new NextResponse(new Uint8Array(buf), {
-    headers: {
-      "Content-Type": img.mimeType,
-      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(img.filename)}`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return serveMediaFile(req, id, { download: true, requireLogin: true });
 });

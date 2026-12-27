@@ -2,6 +2,7 @@ import { handle, assertSameOrigin, ok, AppError } from "@/lib/api";
 import { requireApiSuper } from "@/lib/session";
 import { adminSettingsSchema } from "@/lib/validation";
 import { getSettings, saveSettings, sanitizeSettings } from "@/lib/settings";
+import { slotBaseName, slotConfigured, slotEndpoint } from "@/lib/markers";
 import { logActivity } from "@/server/audit.service";
 
 export const runtime = "nodejs";
@@ -30,21 +31,40 @@ export const PUT = handle(async (req: Request) => {
     }
     input.r2PublicBase = input.r2PublicBase.replace(/\/+$/, "");
   }
-  input.r2Slots = input.r2Slots.map((slot) => {
+  input.r2Slots = input.r2Slots.map((slot, i) => {
     if (slot.secretAccessKey) return slot;
-    // 留空：按 (accountId, accessKeyId, bucket) 匹配已存槽位继承 Secret；匹配不到则视为未配置
-    const prev = current.r2Slots.find(
-      (p) => p.accountId === slot.accountId && p.accessKeyId === slot.accessKeyId && p.bucket === slot.bucket
+    // 留空 = 沿用已存密钥。两步匹配：
+    // 1) 按「除密钥外的身份字段」匹配（只改显示名或调整顺序时能对上）；
+    // 2) 再按槽位下标回退——界面显示「已保存（留空保持不变）」，说明密钥还在服务端，
+    //    用户改了桶名/Access Key 时也必须能保存成功，否则会出现「测试连接通过、保存却报配置不完整」
+    const byIdentity = current.r2Slots.find(
+      (p) =>
+        (p.type ?? "r2") === (slot.type ?? "r2") &&
+        p.accountId === slot.accountId &&
+        p.accessKeyId === slot.accessKeyId &&
+        p.bucket === slot.bucket &&
+        (p.endpoint ?? "") === (slot.endpoint ?? "") &&
+        (p.region ?? "") === (slot.region ?? "")
     );
-    return { ...slot, secretAccessKey: prev?.secretAccessKey ?? "" };
+    const byIndex = slot.hasSecret ? current.r2Slots[i] : undefined;
+    return { ...slot, secretAccessKey: (byIdentity ?? byIndex)?.secretAccessKey ?? "" };
   });
-  // 合并后不允许出现「填了一半」的槽位（配置了三项却无密钥），避免保存后无法使用
+  // 合并后不允许出现「填了一半」的槽位。必填项按槽位类型判定（R2 要 Account ID、
+  // OSS/COS 要 Region、S3 兼容要端点），且报错要指出到底缺哪几项，避免只给一句「配置不完整」
   for (let i = 0; i < input.r2Slots.length; i++) {
     const s = input.r2Slots[i];
-    const touched = s.accountId || s.accessKeyId || s.bucket;
-    if (touched && !(s.accountId && s.accessKeyId && s.secretAccessKey && s.bucket)) {
-      throw new AppError(`R2 桶 ${i + 1} 配置不完整：修改过密钥或新桶需填写完整四项`, 400);
-    }
+    const touched = s.accountId || s.accessKeyId || s.bucket || s.endpoint || s.region;
+    if (!touched) continue;
+    if (slotConfigured(s) && s.secretAccessKey) continue;
+    const type = s.type ?? "r2";
+    const missing: string[] = [];
+    if (type === "r2" && !s.accountId) missing.push("Account ID");
+    if ((type === "oss" || type === "cos") && !s.region) missing.push("Region");
+    if (type === "s3" && !slotEndpoint(s)) missing.push("S3 端点");
+    if (!s.accessKeyId) missing.push("Access Key ID");
+    if (!s.secretAccessKey) missing.push("Access Key Secret");
+    if (!s.bucket) missing.push("Bucket");
+    throw new AppError(`${slotBaseName(type)} 桶 ${i + 1} 缺少：${missing.join(" / ")}`, 400);
   }
   await saveSettings(input);
   await logActivity(viewer.id, "settings", "更新了站点设置");

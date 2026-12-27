@@ -95,10 +95,18 @@ export const adminSettingsSchema = z.object({
   r2Slots: z
     .array(
       z.object({
-        accountId: z.string().max(64).trim(),
+        // 槽位类型：决定必填项（R2 要 Account ID / OSS·COS 要 Region / S3 兼容要端点）。
+        // 这些字段必须显式声明，否则 zod 会静默丢弃，保存后槽位降级成「R2 未配置」
+        type: z.enum(["r2", "oss", "cos", "s3"]).optional(),
+        accountId: z.string().max(128).trim(),
         accessKeyId: z.string().max(128).trim(),
-        secretAccessKey: z.string().max(128),
+        secretAccessKey: z.string().max(256),
         bucket: z.string().max(128).trim(),
+        endpoint: z.string().max(255).trim().optional(),
+        region: z.string().max(64).trim().optional(),
+        label: z.string().max(40).trim().optional(),
+        // 客户端只读标记：该槽位服务端已存有密钥（用于「留空沿用」的判定）
+        hasSecret: z.boolean().optional(),
       })
     )
     .max(8),

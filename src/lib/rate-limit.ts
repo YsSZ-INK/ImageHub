@@ -9,6 +9,26 @@ type Counter = { count: number; resetAt: number };
 
 const memory = new Map<string, Counter>();
 
+// 内存计数惰性清理：未经 Redis 的直连部署里 Map 只增不删会随运行时间无限增长。
+// 每分钟最多扫一次过期项，并在条目数异常时兜底裁剪（保底防止被大量不同 key 撑爆）
+const SWEEP_INTERVAL_MS = 60_000;
+const MAX_ENTRIES = 10_000;
+let lastSweepAt = 0;
+
+function sweep(now: number) {
+  if (now - lastSweepAt < SWEEP_INTERVAL_MS) return;
+  lastSweepAt = now;
+  for (const [k, c] of memory) {
+    if (c.resetAt < now) memory.delete(k);
+  }
+  // 仍超上限（大量未过期 key）：按插入序删最旧，保证内存有界
+  while (memory.size > MAX_ENTRIES) {
+    const oldest = memory.keys().next().value;
+    if (oldest === undefined) break;
+    memory.delete(oldest);
+  }
+}
+
 // 计数 + 过期 + 读剩余 TTL 合成一次 EVAL：TTL 依赖 INCR 结果，必须原子，
 // 跨地域 Redis 下单条命令就是 1 个 RTT，拆成三条会放大成 2~3 个 RTT。
 const LIMIT_LUA = `
@@ -41,6 +61,7 @@ export async function rateLimit(
   }
 
   const now = Date.now();
+  sweep(now);
   const c = memory.get(key);
   if (!c || c.resetAt < now) {
     memory.set(key, { count: 1, resetAt: now + windowMs });

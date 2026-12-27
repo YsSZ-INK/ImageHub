@@ -47,8 +47,10 @@ COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=build /app/prisma ./prisma
 
-# 全局安装 prisma CLI（npm 自动带全依赖闭包），供启动前执行数据库迁移
-RUN npm install -g prisma@6.19.3 --no-audit --no-fund
+# 全局安装 prisma CLI（npm 自动带全依赖闭包），供启动前执行数据库迁移。
+# 版本从 package.json 读取而不是硬编码：避免 CLI 与 @prisma/client 版本漂移导致迁移/校验行为不一致
+RUN PRISMA_VERSION="$(node -p "require('./package.json').devDependencies.prisma")" \
+ && npm install -g "prisma@${PRISMA_VERSION}" --no-audit --no-fund
 
 # 预创建存储目录并赋属主：命名卷首次挂载时 Docker 会复制该路径的属主，
 # 否则卷为 root 所有，非 root 进程写文件报 EACCES

@@ -161,11 +161,19 @@ export async function testR2Connection(cfg: S3CompatibleConfig): Promise<void> {
 
 // 延迟探测专用客户端缓存：复用长连接，测的是稳定态往返（不含每次新建 TLS 握手）
 const latencyClients = new Map<string, S3Client>();
+// 容量上限：管理员反复改配置试连接时，不让 Map 与底层连接池无限增长
+const LATENCY_CLIENTS_MAX = 8;
 
 function latencyClient(cfg: S3CompatibleConfig): S3Client {
   const key = `${cfg.endpoint ?? ""}|${cfg.accountId}:${cfg.accessKeyId}:${cfg.bucket}`;
   let c = latencyClients.get(key);
   if (!c) {
+    if (latencyClients.size >= LATENCY_CLIENTS_MAX) {
+      for (const [k, old] of latencyClients) {
+        old.destroy();
+        latencyClients.delete(k);
+      }
+    }
     c = makeS3Client(cfg);
     latencyClients.set(key, c);
   }

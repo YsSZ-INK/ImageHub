@@ -27,6 +27,7 @@ export const GET = handle(async (req: Request) => {
   return ok({
     items: rows.map((r) => ({
       ...r,
+      size: Number(r.size), // 库里是 BigInt，出参转 number
       thumbUrl: `/api/images/${r.id}/thumb`,
       rawUrl: `/api/images/${r.id}/raw`,
       kind: r.mimeType.startsWith("video/") ? "video" : "image",

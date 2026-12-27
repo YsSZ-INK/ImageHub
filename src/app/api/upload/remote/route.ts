@@ -110,10 +110,22 @@ export const POST = handle(async (req: Request) => {
   if (!contentType.startsWith("image/") && !contentType.startsWith("video/"))
     throw new AppError("目标不是图片或视频", 415);
 
+  // 先看声明的 Content-Length：超大文件不必先整包读进内存再拒绝
+  const REMOTE_MAX_BYTES = 50 * 1024 * 1024;
+  const declared = Number(res.headers.get("content-length") || 0);
+  if (declared > REMOTE_MAX_BYTES) throw new AppError("远程文件过大（上限 50MB）", 413);
   const arr = await res.arrayBuffer();
-  if (arr.byteLength > 50 * 1024 * 1024) throw new AppError("远程文件过大（上限 50MB）", 413);
+  // 服务端可能不给 Content-Length（chunked），读完仍按实际字节复核
+  if (arr.byteLength > REMOTE_MAX_BYTES) throw new AppError("远程文件过大（上限 50MB）", 413);
 
-  const name = decodeURIComponent((finalUrl ?? new URL(url)).pathname.split("/").pop() || "remote-file");
+  // 文件名可能含畸形的 % 转义，decodeURIComponent 会抛 URIError，退化为原始片段
+  const rawName = (finalUrl ?? new URL(url)).pathname.split("/").pop() || "remote-file";
+  let name = rawName;
+  try {
+    name = decodeURIComponent(rawName);
+  } catch {
+    // 保留未解码的原始文件名
+  }
   const { results } = await uploadImages(user, [{ buf: Buffer.from(arr), name, contentType }], { albumId: albumId ?? null, visibility: normalizeUploadVisibility(visibility) });
   const first = results[0];
   if (!first || "error" in first) throw new AppError("error" in first ? first.error : "抓取失败", 400);

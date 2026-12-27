@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/api";
 import { getMailer } from "@/lib/mailer";
@@ -23,6 +23,14 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+// 常量时间字符串比较：避免 SETUP_TOKEN 逐字符比较的时序侧信道
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  if (ab.length !== bb.length) return false;
+  return timingSafeEqual(ab, bb);
+}
+
 // ============ 注册 ============
 export async function registerUser(input: z.infer<typeof registerSchema>): Promise<User> {
   const email = input.email.toLowerCase();
@@ -32,18 +40,31 @@ export async function registerUser(input: z.infer<typeof registerSchema>): Promi
   // 「某邮箱是否已注册」的接口（账号枚举，可为钓鱼/撞库提供素材）
   if (existsEmail || existsName) throw new AppError("邮箱或用户名已被占用", 409);
 
-  const passwordHash = await bcrypt.hash(input.password, 12);
-  // 首个注册用户自动成为超级管理员（站长，生产环境无 seed 时用于引导）；后续管理员由其在用户管理中设置
-  const first = (await prisma.user.count()) === 0;
   // 首注册门控：部署方设置 SETUP_TOKEN 后，空库首次注册（将自动成为超级管理员）
   // 必须携带匹配令牌，防止公网部署后注册入口被陌生人抢先占用；
   // 非空库忽略该字段（正常注册不受影响），未设置环境变量则不启用门控。
-  if (first && process.env.SETUP_TOKEN && input.setupToken !== process.env.SETUP_TOKEN) {
+  // 校验放在 bcrypt.hash 之前：否则未授权请求也能触发一次昂贵的哈希（CPU DoS 放大）
+  const first = (await prisma.user.count()) === 0;
+  const setupToken = process.env.SETUP_TOKEN;
+  if (first && setupToken && !safeEqual(input.setupToken ?? "", setupToken)) {
     throw new AppError("本站已启用初始化保护：首次注册需携带与 SETUP_TOKEN 一致的 setupToken 字段", 403);
   }
-  const role = first ? "SUPERADMIN" : "USER";
-  const user = await prisma.user.create({
-    data: { email, name: input.name, passwordHash, role },
+  const passwordHash = await bcrypt.hash(input.password, 12);
+
+  // 首个注册用户自动成为超级管理员（站长，生产环境无 seed 时用于引导）；后续管理员由其在用户管理中设置。
+  // 角色判定与写入放在同一事务内，并在事务末尾复核超管数量：并发首注册导致出现多个超管时，
+  // 后提交的事务主动回滚（单实例 SQLite 本身串行写；多实例 PostgreSQL 下该复核可挡住绝大多数竞态）
+  const user = await prisma.$transaction(async (tx) => {
+    const stillFirst = (await tx.user.count()) === 0;
+    const role = stillFirst ? "SUPERADMIN" : "USER";
+    const created = await tx.user.create({
+      data: { email, name: input.name, passwordHash, role },
+    });
+    if (role === "SUPERADMIN") {
+      const supers = await tx.user.count({ where: { role: "SUPERADMIN" } });
+      if (supers > 1) throw new AppError("初始化正在进行，请稍后重试", 409);
+    }
+    return created;
   });
   await sendVerifyEmail(user);
   return user;

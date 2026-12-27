@@ -50,7 +50,8 @@ export function toDTO(img: Image & { user?: { name: string } }): ImageDTO {
     filename: img.filename,
     width: img.width,
     height: img.height,
-    size: img.size,
+    // 库里是 BigInt（>2GB 视频），出参统一转 number：前端只做展示与比较
+    size: Number(img.size),
     mimeType: img.mimeType,
     kind: img.mimeType.startsWith("video/") ? "video" : "image",
     visibility: img.visibility,
@@ -86,19 +87,22 @@ export function canView(img: Image, viewer: Viewer | null): boolean {
 
 // 单张图片访问校验（防 IDOR）。PRIVATE/PENDING 之外再放宽一档：
 // 已获图片主人授权（申请-审批通过）的登录用户可浏览其全部「已发布」图片（含 PRIVATE；待审核仍不可见）
+async function assertCanView(img: Image, viewer: Viewer | null) {
+  if (canView(img, viewer)) return;
+  const granted =
+    !!viewer &&
+    img.status === "PUBLISHED" &&
+    !isSuper(viewer.role) &&
+    img.userId !== viewer.id &&
+    (await hasAccessTo(viewer.id, img.userId));
+  if (!granted) throw new AppError("无权访问该图片", viewer ? 403 : 401);
+}
+
 export async function getImageForView(id: string, viewer: Viewer | null, includeDeleted = false) {
   const img = await prisma.image.findUnique({ where: { id } });
   if (!img) throw new AppError("图片不存在", 404);
   if (!includeDeleted && img.deletedAt) throw new AppError("图片不存在", 404);
-  if (!canView(img, viewer)) {
-    const granted =
-      !!viewer &&
-      img.status === "PUBLISHED" &&
-      !isSuper(viewer.role) &&
-      img.userId !== viewer.id &&
-      (await hasAccessTo(viewer.id, img.userId));
-    if (!granted) throw new AppError("无权访问该图片", viewer ? 403 : 401);
-  }
+  await assertCanView(img, viewer);
   return img;
 }
 
@@ -138,6 +142,15 @@ export async function getImageForPublicView(id: string): Promise<PublicImageSnap
 export async function invalidateImageView(...ids: string[]) {
   if (ids.length === 0) return;
   await invalidateJson(...ids.map((id) => `imgview:${id}`));
+}
+
+// 清理该图片在本机产生的派生缓存（全部宽度/格式缩略图 + 原图磁盘缓存）。
+// 用于「不再对匿名开放」的场景（改私有、删除），避免本机缓存里长期留着已撤回的内容
+function purgeDerivedCaches(img: Pick<Image, "storage" | "storageKey">) {
+  for (const w of THUMB_WIDTHS) {
+    for (const f of THUMB_FORMATS) invalidateThumb(thumbKey(img.storage, img.storageKey, w, f));
+  }
+  invalidateRaw(`${img.storage}:${img.storageKey}`);
 }
 
 // 审核通过（管理员）：待审核图片进入画廊
@@ -257,7 +270,7 @@ async function uploadOne(
       thumbKey: processed.thumbKey,
       storage: processed.storage,
       mimeType: processed.mimeType,
-      size: processed.size,
+      size: BigInt(processed.size),
       width: processed.width,
       height: processed.height,
       sha256: processed.sha256,
@@ -457,13 +470,15 @@ export async function listTrashedImageIds(viewer: Viewer) {
 }
 
 // ============ 单图详情 / 更新 / 删除 ============
+// 详情页：一次查库同时拿到归属用户与校验可见性（原先 getImageForView + findUnique 查两遍同一行）
 export async function getImageDetail(id: string, viewer: Viewer | null) {
-  const img = await getImageForView(id, viewer);
-  const full = await prisma.image.findUnique({
+  const img = await prisma.image.findUnique({
     where: { id },
     include: { user: { select: { name: true } } },
   });
-  return full ? toDTO(full) : toDTO(img);
+  if (!img || img.deletedAt) throw new AppError("图片不存在", 404);
+  await assertCanView(img, viewer);
+  return toDTO(img);
 }
 
 async function assertOwnership(id: string, viewer: Viewer) {
@@ -481,14 +496,23 @@ export async function updateImage(id: string, viewer: Viewer, data: { filename?:
       throw new AppError("相册不存在或无权访问", 403);
     }
   }
+  const visibilityChanged = !!data.visibility && data.visibility !== old.visibility;
   const img = await prisma.image.update({
     where: { id },
-    data: { filename: data.filename, visibility: data.visibility, albumId: data.albumId },
+    data: {
+      filename: data.filename,
+      visibility: data.visibility,
+      albumId: data.albumId,
+      // 可见性变更时递增 version：页面渲染出的直链 URL 随之换新，
+      // 旧 URL 即使还在别处缓存，过期后也无法再匿名取到内容
+      ...(visibilityChanged ? { version: { increment: 1 } } : {}),
+    },
     include: { user: { select: { name: true } } },
   });
   await invalidateImageView(id);
+  if (visibilityChanged) purgeDerivedCaches(old);
   // 「进入画廊」等可见性变更写入日志
-  if (data.visibility && data.visibility !== old.visibility) {
+  if (data.visibility && visibilityChanged) {
     await logActivity(viewer.id, "visibility", `把「${img.filename}」设为${VIS_TEXT[data.visibility] ?? data.visibility}`);
   }
   return toDTO(img);
@@ -522,7 +546,7 @@ export async function rotateImage(id: string, viewer: Viewer, dir: "left" | "rig
     data: {
       width: swap ? img.height : img.width,
       height: swap ? img.width : img.height,
-      size: outBuf.length,
+      size: BigInt(outBuf.length),
       version: { increment: 1 },
     },
   });
@@ -540,10 +564,15 @@ export async function rotateImage(id: string, viewer: Viewer, dir: "left" | "rig
 
 // 软删除 → 回收站
 export async function softDeleteImage(id: string, viewer: Viewer) {
-  await assertOwnership(id, viewer);
+  const old = await assertOwnership(id, viewer);
   await clearAlbumCovers([id]);
-  const img = await prisma.image.update({ where: { id }, data: { deletedAt: new Date() } });
+  // 递增 version：删除后页面上的直链 URL 换新，配合短缓存让旧链接尽快失效
+  const img = await prisma.image.update({
+    where: { id },
+    data: { deletedAt: new Date(), version: { increment: 1 } },
+  });
   await invalidateImageView(id);
+  purgeDerivedCaches(old);
   return img;
 }
 
@@ -566,7 +595,9 @@ export async function purgeImage(id: string, viewer: Viewer) {
   await prisma.image.delete({ where: { id } });
   await invalidateImageView(id);
   // 存储对象删除失败不阻塞记录删除，但要留日志：残留对象可在「站点设置 → 桶内多余文件核对」中清理
-  const removed = await Promise.allSettled([storage.delete(img.storageKey), storage.delete(img.thumbKey)]);
+  // 视频等没有缩略图对象的记录 thumbKey 为空，不能拿空键去调用删除
+  const keys = img.thumbKey ? [img.storageKey, img.thumbKey] : [img.storageKey];
+  const removed = await Promise.allSettled(keys.map((k) => storage.delete(k)));
   for (const r of removed) if (r.status === "rejected") console.error("[storage] 删除存储对象失败:", r.reason);
 }
 
@@ -605,15 +636,18 @@ export async function batchImages(viewer: Viewer, input: z.infer<typeof batchAct
       await clearAlbumCovers(owned.map((i) => i.id));
       await prisma.image.updateMany({
         where: { id: { in: owned.map((i) => i.id) }, deletedAt: null },
-        data: { deletedAt: new Date() },
+        // 递增 version：直链 URL 换新，避免旧链接继续命中短缓存
+        data: { deletedAt: new Date(), version: { increment: 1 } },
       });
+      // 批量移入回收站后清理本机派生缓存，避免已撤回内容残留在本地缓存目录
+      for (const i of owned) purgeDerivedCaches(i);
       await logActivity(viewer.id, "image_delete", `把 ${owned.length} 张图片移入回收站`);
       break;
     }
     case "restore": {
       await prisma.image.updateMany({
         where: { id: { in: owned.map((i) => i.id) }, deletedAt: { not: null } },
-        data: { deletedAt: null },
+        data: { deletedAt: null, version: { increment: 1 } },
       });
       await logActivity(viewer.id, "restore", `从回收站恢复了 ${owned.length} 张图片`);
       break;
@@ -627,8 +661,10 @@ export async function batchImages(viewer: Viewer, input: z.infer<typeof batchAct
       if (!input.visibility) throw new AppError("缺少可见性参数", 400);
       await prisma.image.updateMany({
         where: { id: { in: owned.map((i) => i.id) } },
-        data: { visibility: input.visibility },
+        data: { visibility: input.visibility, version: { increment: 1 } },
       });
+      // 由公开改为私有/友链时清理本机派生缓存（内容不再对匿名开放）
+      if (input.visibility !== "PUBLIC") for (const i of owned) purgeDerivedCaches(i);
       await logActivity(viewer.id, "visibility", `把 ${owned.length} 张图片设为${VIS_TEXT[input.visibility] ?? input.visibility}`);
       break;
     }

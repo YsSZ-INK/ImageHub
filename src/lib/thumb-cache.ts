@@ -24,7 +24,11 @@ function touch(key: string, buf: Buffer) {
 }
 
 function store(key: string, buf: Buffer) {
-  if (!map.has(key)) totalBytes += buf.length;
+  // 记账：同 key 被覆盖时必须先扣掉旧值，否则 totalBytes 只增不减，
+  // 会让 LRU 提前触发淘汰（看起来「缓存莫名其妙变小」）
+  const prev = map.get(key);
+  if (prev) totalBytes -= prev.length;
+  totalBytes += buf.length;
   touch(key, buf);
   // 超上限时从最旧开始淘汰（Map 迭代序即插入序）
   while (totalBytes > MAX_BYTES && map.size > 1) {
@@ -35,10 +39,12 @@ function store(key: string, buf: Buffer) {
   }
 }
 
-// 磁盘缓存路径：key 哈希为文件名（key 含存储标记与对象键，无路径注入风险）
+// 磁盘缓存路径：key 哈希为文件名（key 含存储标记与对象键，无路径注入风险）。
+// 扩展名跟内容真实格式走（key 结尾 :avif / :webp），避免出现「.webp 文件里装 AVIF 字节」
 function diskPath(key: string) {
   const hash = createHash("sha1").update(key).digest("hex");
-  return path.join(storageRoot(), ".thumbs", `${hash}.webp`);
+  const ext = key.endsWith(":avif") ? "avif" : "webp";
+  return path.join(storageRoot(), ".thumbs", `${hash}.${ext}`);
 }
 
 async function readDisk(key: string): Promise<Buffer | null> {
@@ -138,7 +144,12 @@ export function prewriteThumb(key: string, buf: Buffer) {
 
 // 图片原位重写（旋转）后失效指定 key 的缩略图缓存（内存 + 磁盘），下次访问按新原图重建
 export function invalidateThumb(key: string) {
-  map.delete(key);
+  // 同步扣减记账，否则失效后的字节数仍算在头上，LRU 会越来越早淘汰
+  const prev = map.get(key);
+  if (prev) {
+    totalBytes -= prev.length;
+    map.delete(key);
+  }
   void fs.rm(diskPath(key), { force: true }).catch(() => {});
 }
 

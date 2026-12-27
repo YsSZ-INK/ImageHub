@@ -26,6 +26,11 @@
 #   SITE_URL=https://img.example.com AUTH_URL=https://img.example.com PORT=8080 \
 #   IMAGEHUB_DIR=/opt/ImageHub BIND_IP=0.0.0.0 POSTGRES_PASSWORD=YourPass123 \
 #   MAX_UPLOAD_MB=256 CONVERT_TO_WEBP=1 REDIS_ENABLED=1 bash install.sh
+#
+# 版本锁定（生产环境建议）：默认使用 ghcr.io/yssz-ink/imagehub:latest，latest 会随上游构建漂移。
+# 需要可复现的部署时，安装后在 .env 里补一行固定版本（compose 与 manage.sh 都会优先读取）：
+#   IMAGEHUB_IMAGE=ghcr.io/yssz-ink/imagehub@sha256:<镜像 digest>
+# 或使用带版本的标签：IMAGEHUB_IMAGE=ghcr.io/yssz-ink/imagehub:v1.2.3
 # ============================================================
 set -euo pipefail
 

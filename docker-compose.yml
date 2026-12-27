@@ -32,8 +32,10 @@ services:
       retries: 10
 
   web:
-    # 优先使用 ghcr.io 上的成品镜像（GitHub Actions 自动构建）；本地无镜像时用 build 构建
-    image: ghcr.io/yssz-ink/imagehub:latest
+    # 优先使用 ghcr.io 上的成品镜像（GitHub Actions 自动构建）；本地无镜像时用 build 构建。
+    # 生产环境建议固定版本：.env 里设 IMAGEHUB_IMAGE=ghcr.io/yssz-ink/imagehub@sha256:<digest>
+    # 或带版本标签（如 :v1.2.3），避免 latest 悄悄漂移
+    image: ${IMAGEHUB_IMAGE:-ghcr.io/yssz-ink/imagehub:latest}
     build: .
     restart: unless-stopped
     depends_on:

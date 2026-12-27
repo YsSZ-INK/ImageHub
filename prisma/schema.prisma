@@ -46,7 +46,8 @@ model Image {
   storageKey String
   thumbKey   String
   mimeType   String
-  size       Int
+  // 字节数用 BigInt：视频不限单文件大小，超过 2GB 会撑爆 PG 的 int4
+  size       BigInt
   width      Int
   height     Int
   sha256     String
@@ -174,7 +175,7 @@ model UploadSession {
   id          String   @id @default(cuid())
   userId      String
   filename    String
-  size        Int
+  size        BigInt // 同上：视频可超过 2GB
   mimeType    String // 浏览器声明的 MIME（仅展示参考，服务端按魔数重新判定）
   totalChunks Int
   albumId     String?

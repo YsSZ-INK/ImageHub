@@ -6,7 +6,25 @@ on:
     branches: [main, final-review]
 
 jobs:
+  # 门禁：类型检查 + 单测不通过就不构建镜像，避免把坏版本推到 ghcr
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test
+
   build:
+    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: read

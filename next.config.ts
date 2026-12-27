@@ -1,5 +1,24 @@
 import type { NextConfig } from "next";
 
+// 内容安全策略：Next 会注入内联 bootstrap 脚本与内联样式，故 script/style 需 'unsafe-inline'；
+// 开发模式 HMR 走 eval 与 WebSocket，额外放行（生产不放开，避免 eval 被利用）
+const isDev = process.env.NODE_ENV !== "production";
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  // 图片/视频：站内 API 直出，另有 blob:（本地上传预览）与 data:（占位图）；
+  // 头像等外部链接允许 https:
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   // 独立输出，便于 Docker 部署
   output: "standalone",
@@ -21,13 +40,13 @@ const nextConfig: NextConfig = {
       ...inkImmutable,
       {
         // 全站基础安全响应头。
-        // CSP 涉及 Next 内联脚本策略，为避免破坏功能暂不启用。
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Content-Security-Policy", value: CSP },
         ],
       },
     ];

@@ -67,7 +67,7 @@ export async function reconcileR2(): Promise<ReconcileResult> {
       res.unconfiguredItems.push({
         id: r.id,
         filename: r.filename,
-        size: r.size,
+        size: Number(r.size),
         storage: r.storage,
         createdAt: r.createdAt.toISOString(),
         ownerName: r.user?.name ?? null,
@@ -81,7 +81,7 @@ export async function reconcileR2(): Promise<ReconcileResult> {
       res.missingItems.push({
         id: r.id,
         filename: r.filename,
-        size: r.size,
+        size: Number(r.size),
         storage: r.storage,
         createdAt: r.createdAt.toISOString(),
         ownerName: r.user?.name ?? null,
@@ -288,7 +288,7 @@ export async function adoptBucketObjects(
           thumbKey: "",
           storage: "local",
           mimeType: mime,
-          size: buf.length,
+          size: BigInt(buf.length),
           width: 0,
           height: 0,
           sha256: `adopt:${it.key}`,

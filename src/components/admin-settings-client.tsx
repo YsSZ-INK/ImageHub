@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Plus, Trash2, Unplug, ScrollText, ImageOff, Check, ArrowUp, ArrowDown } from "lucide-react";
+import { Loader2, Plus, Trash2, Unplug, ScrollText, ImageOff, Check, ArrowUp, ArrowDown, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -233,6 +233,8 @@ export function AdminSettingsClient() {
   const [r2Testing, setR2Testing] = useState(false);
   // 各存储桶读路径探测延迟（毫秒，key 为槽位下标）：null 表示未测/不可用
   const [r2Latency, setR2Latency] = useState<Record<number, number | null>>({});
+  // 正在内联编辑显示名的槽位下标（null = 没有在编辑）
+  const [labelEditing, setLabelEditing] = useState<number | null>(null);
   // R2 记录一致性校验/清理（孤儿记录：数据库有记录、桶里没文件）
   const [rc, setRc] = useState<{
     running: boolean;
@@ -304,7 +306,7 @@ export function AdminSettingsClient() {
       // 每个槽位要么留空、要么三项可见字段齐全且密钥已填或已存（hasSecret）
       for (let i = 0; i < form.r2Slots.length; i++) {
         const s = form.r2Slots[i];
-        const touched = s.accountId || s.accessKeyId || s.secretAccessKey || s.bucket;
+        const touched = s.accountId || s.accessKeyId || s.secretAccessKey || s.bucket || s.endpoint || s.region;
         const complete = slotConfigured(s) && (s.secretAccessKey || s.hasSecret);
         if (touched && !complete) {
           toast.error(`${slotDisplayName(s, i, form.r2Slots.length)}配置不完整：请按表单提示填写完整，已保存的桶留空 Secret 即可`);
@@ -477,13 +479,13 @@ export function AdminSettingsClient() {
     }
   }
 
-  // R2 连接测试：用某个桶的当前表单配置真实读写一个探测对象
+  // 存储连接测试：用某个桶的当前表单配置真实读写一个探测对象
   // 密钥留空（已保存在服务端）时带 slotIndex，让接口回退用已存的 Secret
   async function testR2(cfg: R2SlotConfig, slotIndex?: number) {
-    const baseOk = (cfg.accountId || cfg.endpoint) && cfg.accessKeyId && cfg.bucket;
-    const secretOk = cfg.secretAccessKey || cfg.hasSecret;
-    if (!baseOk || !secretOk) {
-      toast.error("请先填写 Account ID（或 S3 端点）/ Access Key / Secret / Bucket");
+    // 必填项按类型判定（R2 要 Account ID / OSS·COS 要 Region / S3 兼容要端点），不能一律要求 Account ID
+    const complete = slotConfigured(cfg) && (cfg.secretAccessKey || cfg.hasSecret);
+    if (!complete) {
+      toast.error("请按该存储类型填全必填项与密钥（R2：Account ID；OSS/COS：Region；S3 兼容：端点）");
       return;
     }
     setR2Testing(true);
@@ -840,8 +842,34 @@ export function AdminSettingsClient() {
     return (
       <div className="grid gap-4 rounded-lg border border-border p-4 md:grid-cols-2">
         <div className="flex items-center justify-between md:col-span-2">
-          <p className="text-xs font-medium">
-            {slotDisplayName(s, i, form.r2Slots.length)}
+          <div className="flex items-center text-xs font-medium">
+            {labelEditing === i ? (
+              // 内联改名：名字本身就是入口，回车或失焦结束；留空恢复默认名
+              <Input
+                autoFocus
+                className="mr-1 h-7 w-36 px-2 text-xs"
+                placeholder={slotDisplayName({ type }, i, form.r2Slots.length)}
+                value={s.label ?? ""}
+                onChange={(e) => updSlot(i, { label: e.target.value })}
+                onBlur={() => setLabelEditing(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === "Escape") setLabelEditing(null);
+                }}
+              />
+            ) : (
+              <>
+                <span>{slotDisplayName(s, i, form.r2Slots.length)}</span>
+                <button
+                  type="button"
+                  onClick={() => setLabelEditing(i)}
+                  className="ml-1 text-muted-foreground transition-colors hover:text-foreground"
+                  title="修改显示名（留空恢复默认）"
+                  aria-label="修改显示名"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
             <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">{typeName}</span>
             <span
               className={`ml-1.5 rounded px-1.5 py-0.5 text-[0.6875rem] font-medium ${
@@ -850,7 +878,7 @@ export function AdminSettingsClient() {
             >
               {slotConfigured(s) ? "已配置" : "未配置"}
             </span>
-          </p>
+          </div>
           <div className="flex items-center gap-4">
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
               <input
@@ -1012,15 +1040,6 @@ export function AdminSettingsClient() {
           </>
         )}
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`r2-${i}-label`}>显示名（可选）</Label>
-          <Input
-            id={`r2-${i}-label`}
-            placeholder={type === "r2" ? "默认 R2 / R2-1 / R2-2…" : "默认 OSS / COS / S3 + 序号"}
-            value={s.label ?? ""}
-            onChange={(e) => updSlot(i, { label: e.target.value })}
-          />
-        </div>
         <div className="flex flex-wrap items-end gap-3">
           <Button variant="outline" onClick={() => testR2(s, i)} disabled={r2Testing}>
             {r2Testing ? <Loader2 className="animate-spin" /> : null} 测试连接
@@ -1049,7 +1068,7 @@ export function AdminSettingsClient() {
   // 「移入桶内」的目标：第一个配置完整的桶
   const bucketTarget = (() => {
     if (!form) return null;
-    const i = form.r2Slots.findIndex((c) => c.accessKeyId && c.secretAccessKey && slotConfigured(c));
+    const i = form.r2Slots.findIndex((c) => slotConfigured(c) && (c.secretAccessKey || c.hasSecret));
     return i >= 0 ? `r2:${i}` : null;
   })();
   const leftList = [...(rc.result?.missingItems ?? []), ...(rc.result?.unconfiguredItems ?? [])];

@@ -27,6 +27,17 @@ export async function register() {
     // 密钥校验和同步循环都应留到容器真正启动时再做
     if (process.env.NEXT_PHASE === "phase-production-build") return;
     assertAuthSecret();
+    // 历史明文密钥（SMTP 授权码 / R2 Secret）升级为 AUTH_SECRET 派生密钥加密后再对外服务
+    await import("@/lib/settings")
+      .then((m) => m.encryptLegacySecrets())
+      .catch((e) => console.error("[settings] 密钥升级跳过:", e));
     await import("@/server/r2-sync.service").then((m) => m.startR2SyncLoop());
+    // 分片上传的过期会话原本只在 init 时顺手清理：长期没人上传的实例里，
+    // 僵尸分片（.chunks）会一直占着磁盘。这里补一个小时级定时清理（幂等，失败静默）
+    void import("@/server/chunk-upload.service").then((m) => {
+      const tick = () => void m.cleanupExpiredSessions().catch(() => {});
+      tick();
+      setInterval(tick, 3600_000).unref();
+    });
   }
 }

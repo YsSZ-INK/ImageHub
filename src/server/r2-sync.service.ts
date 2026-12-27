@@ -6,7 +6,7 @@ import { makeS3Client } from "@/lib/storage/r2";
 import { getStorageFor } from "@/lib/storage";
 import { invalidateImageView } from "@/server/image.service";
 import { slotConfigured, slotDisplayName } from "@/lib/markers";
-import { getThumb } from "@/lib/thumb-cache";
+import { getThumb, thumbKey } from "@/lib/thumb-cache";
 import sharp from "sharp";
 
 /**
@@ -34,8 +34,15 @@ export type SyncStatus = {
   slots: SlotSyncStatus[];
 };
 
-const INTERVAL_MS = 30_000;
+const INTERVAL_MS = (() => {
+  const v = Number(process.env.R2_SYNC_INTERVAL_MS);
+  // 最低 10 秒：避免误写成 0/负数时把桶和数据库打成高频轮询
+  return Number.isFinite(v) && v >= 10_000 ? Math.floor(v) : 30_000;
+})();
 const ADOPT_AFTER_MS = 2 * 60_000;
+// 自动收录只认站点自己的上传目录布局（见 lib/image.ts）：桶里手工放的其它文件一律忽略，
+// 避免把备份、日志、别人共享给同一个桶的业务文件误当照片收录
+const ADOPT_PREFIXES = ["images/", "videos/"];
 // 仅收录图片/视频扩展名的对象（避免把桶里手工放的其他文件当成图片收录）
 const EXT_MIME: Record<string, string> = {
   jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
@@ -167,6 +174,8 @@ export async function syncR2Once(): Promise<SyncStatus> {
             if (known.has(key) || key.startsWith("__imagehub")) continue;
             // thumbs/ 是原图记录自带的缩略图对象，不是独立照片，不收录
             if (key.startsWith("thumbs/")) continue;
+            // 仅收录站点上传目录内的对象（images/、videos/）
+            if (!ADOPT_PREFIXES.some((p) => key.startsWith(p))) continue;
             if (obj.lastModified.getTime() > cutoff) continue;
             const ext = (key.split(".").pop() ?? "").toLowerCase();
             if (!EXT_MIME[ext]) continue;
@@ -184,11 +193,13 @@ export async function syncR2Once(): Promise<SyncStatus> {
                 storageKey: key,
                 thumbKey: key, // 无缩略图文件，缩略路由直接回源原对象
                 mimeType: head.ContentType || EXT_MIME[ext],
-                size: head.ContentLength ?? obj.size,
+                size: BigInt(head.ContentLength ?? obj.size),
                 width: 0,
                 height: 0,
                 sha256: `r2sync:${key}`, // 伪哈希：防止与真实去重哈希碰撞
-                visibility: "PUBLIC",
+                // 安全默认：自动收录的内容先归私有，由管理员确认后再设公开进画廊，
+                // 否则任何人只要能写桶就能把内容直接推到公共画廊
+                visibility: "PRIVATE",
                 status: "PUBLISHED",
                 storage: marker,
                 createdAt: obj.lastModified,
@@ -238,8 +249,10 @@ export async function prewarmThumbs() {
         const img = imgs[idx++];
         try {
           const storage = await getStorageFor(img.storage);
-          // 缩略图不再作为桶对象：统一从原图现场生成（本地缓存命中则零回源）
-          await getThumb(`${img.storage}:${img.storageKey}:gen400`, async () => {
+          // 缩略图不再作为桶对象：统一从原图现场生成（本地缓存命中则零回源）。
+          // 缓存键必须与 thumb 路由完全一致（thumbKey()），否则预热写进的是无人读取的条目，
+          // 白白消耗 CPU 与内存 LRU 空间
+          await getThumb(thumbKey(img.storage, img.storageKey, 400, "webp"), async () => {
             const raw = await storage.get(img.storageKey);
             return sharp(raw).resize({ width: 400, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
           });
@@ -255,9 +268,15 @@ export async function prewarmThumbs() {
   }
 }
 
-// 服务器启动后开启定时对账（instrumentation.ts 调用；串行锁防重叠）
+// 服务器启动后开启定时对账（instrumentation.ts 调用）。
+// 锁是进程内的（state.running 串行化），多实例部署时只应在一个实例开启对账：
+// 其余实例设置 R2_SYNC_DISABLED=1 关闭，避免多实例同时「桶有站无 → 收录」制造重复记录
 export function startR2SyncLoop() {
   if (started) return;
+  if (/^(1|true|yes)$/i.test(process.env.R2_SYNC_DISABLED ?? "")) {
+    console.log("[r2-sync] R2_SYNC_DISABLED 已开启，跳过定时对账");
+    return;
+  }
   started = true;
   const tick = async () => {
     try {
@@ -268,5 +287,5 @@ export function startR2SyncLoop() {
     }
   };
   setTimeout(() => void tick(), 10_000);
-  setInterval(() => void tick(), INTERVAL_MS);
+  setInterval(() => void tick(), INTERVAL_MS).unref();
 }

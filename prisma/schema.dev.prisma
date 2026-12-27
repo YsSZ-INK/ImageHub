@@ -45,7 +45,7 @@ model Image {
   storageKey String
   thumbKey   String
   mimeType   String
-  size       Int
+  size       BigInt
   width      Int
   height     Int
   sha256     String
@@ -180,7 +180,7 @@ model UploadSession {
   id          String   @id @default(cuid())
   userId      String
   filename    String
-  size        Int
+  size        BigInt
   mimeType    String
   totalChunks Int
   albumId     String?

@@ -61,9 +61,10 @@ export const GET = handle(async (req: Request, { params }: { params: Promise<{ i
   return new NextResponse(new Uint8Array(buf), {
     headers: {
       "Content-Type": fmt === "avif" ? "image/avif" : "image/webp",
-      // URL 带 ?v=版本号（旋转等原位重写后自增），内容变化 URL 必变，可安全长缓存：
-      // 匿名请求一年 immutable；登录用户保留 1 天（避免自己删图后本地长期留旧图）
-      "Cache-Control": viewer ? "private, max-age=86400" : "public, max-age=31536000, immutable",
+      // URL 带 ?v=版本号（旋转等原位重写 / 可见性变更后自增），内容变化 URL 必变。
+      // 但图片可能被改私有或删除，不能对匿名请求发 immutable 长缓存（旧 URL 会在浏览器/CDN 里
+      // 存活一年，构成访问控制绕过）；统一 5 分钟 + ETag 304，命中成本可忽略
+      "Cache-Control": `${viewer ? "private" : "public"}, max-age=300`,
       ETag: etag,
       // 同一 URL 会按 Accept 返回 avif/webp，必须声明，否则共享缓存会把格式串错
       Vary: "Accept",

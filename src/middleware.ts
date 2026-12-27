@@ -15,6 +15,9 @@ const PUBLIC_API = [
   "/api/auth",
   "/api/register",
   "/api/account/reset", // POST 请求重置 / PUT 执行重置均匿名
+  // 邮箱验证：PUT 由未登录用户点邮件链接触发（携带一次性 token），路由内部自带同源校验与速率限制；
+  // 若在此处拦截，未登录点验证链接会直接 401，验证功能对匿名用户不可用
+  "/api/account/verify",
   "/api/session/reset", // 清理失效会话 cookie（见 session.ts 的重定向防环）
   "/api/health",
 ];

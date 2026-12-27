@@ -147,7 +147,7 @@ export async function adminListPendingImages(page = 1, pageSize = 24) {
       id: i.id,
       filename: i.filename,
       visibility: i.visibility,
-      size: i.size,
+      size: Number(i.size),
       mimeType: i.mimeType,
       createdAt: i.createdAt,
       thumbUrl: `/api/images/${i.id}/thumb`,

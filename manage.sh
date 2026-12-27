@@ -52,7 +52,8 @@ wait_health() {
 #   1) ghcr 拉取的镜像：更新后旧版失去 tag 成为悬空镜像，其 RepoDigests 仍含本仓库路径
 #   2) 本地 compose build 的镜像：通过 Dockerfile 中的 source label 识别
 IMAGE_REPO="yssz-ink/imagehub"
-IMAGE_REF="ghcr.io/${IMAGE_REPO}:latest"
+# 镜像引用与 compose 保持同一来源：.env 设置了 IMAGEHUB_IMAGE（固定 digest / 版本标签）时以它为准
+IMAGE_REF="$(get_env IMAGEHUB_IMAGE)"; IMAGE_REF="${IMAGE_REF:-ghcr.io/${IMAGE_REPO}:latest}"
 IMAGE_LABEL_KEY="org.opencontainers.image.source"
 IMAGE_LABEL_VAL="https://github.com/YsSZ-INK/ImageHub"
 
@@ -186,10 +187,17 @@ do_password() {
   read -rp "要重置密码的用户邮箱：" email || email=""
   [ -n "$email" ] || err "邮箱不能为空"
   email="${email//\'/}"
+  # 随机强密码（16 位，去掉容易引起误读的 / + =）：不再使用固定的 Admin123456——
+  # 该口令全网公开，重置后若用户没及时改密，等于把账号交给所有人
+  local newpass
+  newpass="$(openssl rand -base64 24 2>/dev/null | tr -d '\n/+=' | cut -c1-16 || true)"
+  [ -n "$newpass" ] || newpass="$(head -c 96 /dev/urandom | base64 | tr -d '\n/+=' | cut -c1-16 || true)"
+  [ "${#newpass}" -ge 12 ] || err "随机密码生成失败，请检查系统 openssl 或重试"
   log "生成密码哈希 …"
-  HASH="$(dc exec -T web node -e "console.log(require('bcryptjs').hashSync(process.argv[1], 12))" "Admin123456")"
-  dc exec -T postgres psql -U imagehub -d imagehub -c "UPDATE \"User\" SET \"passwordHash\" = '${HASH}' WHERE email = '${email}';" \
-    && { log "密码已重置：${email} 新密码：Admin123456"; warn "默认密码较为常见，请通知该用户登录后立即在个人中心修改"; } \
+  HASH="$(dc exec -T web node -e "console.log(require('bcryptjs').hashSync(process.argv[1], 12))" "$newpass")"
+  # 同时 tokenVersion + 1：改密后该用户全部旧 JWT 立即失效（应用层会比对令牌版本号）
+  dc exec -T postgres psql -U imagehub -d imagehub -c "UPDATE \"User\" SET \"passwordHash\" = '${HASH}', \"tokenVersion\" = \"tokenVersion\" + 1 WHERE email = '${email}';" \
+    && { log "密码已重置：${email}"; log "新密码：${newpass}"; warn "该密码只显示这一次，请立即转交给用户，并提醒其登录后在个人中心修改"; } \
     || err "重置失败，请检查邮箱是否存在（区分大小写）"
 }
 
