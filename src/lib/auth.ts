@@ -29,9 +29,9 @@ class LoginBlockedError extends CredentialsSignin {
 }
 
 // 完整 NextAuth 实例（Node 运行时）：Credentials 登录 + JWT 会话
+// 会话时长（1 天绝对有效期）在 authConfig 中统一定义，这里不再覆盖
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  session: { strategy: "jwt", maxAge: 3 * 24 * 3600 },
   providers: [
     Credentials({
       name: "邮箱密码登录",
