@@ -54,6 +54,8 @@ export class LocalStorage implements Storage {
   }
 
   async delete(key: string): Promise<void> {
+    // 空 key 直接忽略：resolve("") 会落到存储根目录，调用方漏判时不能真去 rm 整个目录
+    if (!key) return;
     await fs.rm(this.resolve(key), { force: true });
   }
 

@@ -135,6 +135,8 @@ export class R2Storage implements Storage {
   }
 
   async delete(key: string): Promise<void> {
+    // 空 key 直接忽略：桶根不可能是单个对象，调用方漏判时不该发出无意义的删除请求
+    if (!key) return;
     // S3 删除不存在的对象同样返回成功，天然幂等
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }

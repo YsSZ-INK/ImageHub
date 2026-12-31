@@ -188,7 +188,9 @@ export async function adminPurgeImage(id: string) {
   await prisma.image.delete({ where: { id } });
   await invalidateImageView(id);
   // 存储对象删除失败不阻塞记录删除，但要留日志：残留对象可在「站点设置 → 桶内多余文件核对」中清理
-  const removed = await Promise.allSettled([storage.delete(img.storageKey), storage.delete(img.thumbKey)]);
+  // 缩略图不入对象存储，thumbKey 多为空串，不能拿空键去调用删除（否则会试图删掉存储根目录）
+  const keys = img.thumbKey ? [img.storageKey, img.thumbKey] : [img.storageKey];
+  const removed = await Promise.allSettled(keys.map((k) => storage.delete(k)));
   for (const r of removed) if (r.status === "rejected") console.error("[storage] 删除存储对象失败:", r.reason);
 }
 
