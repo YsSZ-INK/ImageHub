@@ -118,6 +118,8 @@ export async function processAndStoreImage(
 
   // 元信息：只读元数据不解码像素；按 EXIF 方向换算 rotate 后的显示尺寸（方向 5-8 含 90°/270° 旋转需交换宽高）
   const srcMeta = await sharp(buf).metadata();
+  // 动图（GIF / 动态 WebP）：sharp 默认只解首帧，重编码会把多帧压成静态图，因此一律原样保留
+  const animated = (srcMeta.pages ?? 1) > 1;
   const swap = srcMeta.orientation !== undefined && srcMeta.orientation >= 5 && srcMeta.orientation <= 8;
   const width = swap ? (srcMeta.height ?? 0) : (srcMeta.width ?? 0);
   const height = swap ? (srcMeta.width ?? 0) : (srcMeta.height ?? 0);
@@ -133,11 +135,11 @@ export async function processAndStoreImage(
     mainBuf = await pipeline.webp({ quality: 82 }).toBuffer();
     mainMime = "image/webp";
     ext = "webp";
-  } else if (mime === "image/gif") {
-    // 动图保持原样（sharp 不处理动图帧）
+  } else if (mime === "image/gif" || animated) {
+    // 动图保持原样（sharp 不处理动图帧），动画在灯箱/详情页直接用原文件播放
     mainBuf = buf;
     mainMime = mime;
-    ext = "gif";
+    ext = ALLOWED_MIMES[mime];
   } else {
     mainBuf = await pipeline.toBuffer();
     mainMime = mime;

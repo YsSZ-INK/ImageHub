@@ -18,6 +18,11 @@ export function Lightbox({
   onNavigate,
   canRotate,
   onRotated,
+  total,
+  offset = 0,
+  hasPrevPage = false,
+  hasNextPage = false,
+  onPageEdge,
 }: {
   images: ImageDTO[];
   index: number;
@@ -25,6 +30,12 @@ export function Lightbox({
   onNavigate: (i: number) => void;
   canRotate?: boolean;
   onRotated?: (img: ImageDTO) => void;
+  // 跨页浏览：offset = 当前页之前的张数，total = 全部张数；到页首/页尾时通过 onPageEdge 让列表翻页
+  total?: number | null;
+  offset?: number;
+  hasPrevPage?: boolean;
+  hasNextPage?: boolean;
+  onPageEdge?: (dir: "prev" | "next") => void | Promise<void>;
 }) {
   const router = useRouter();
   const [showInfo, setShowInfo] = useState(false);
@@ -36,10 +47,14 @@ export function Lightbox({
   const [hdLoaded, setHdLoaded] = useState(false);
   // 原图回源失败（网络差超时）自动重试：key 变化触发重新加载，最多 2 次
   const [hdRetry, setHdRetry] = useState(0);
+  // 原图模式：在灯箱内直接以原始像素显示（不缩放适配），点按钮随时切回「适应窗口」
+  const [showOriginal, setShowOriginal] = useState(false);
   // 旋转后的本地覆盖：id → 旋转接口返回的新 DTO（带新 version 的 URL），灯箱立即显示，无需等列表刷新
   const [rotated, setRotated] = useState<Record<string, ImageDTO>>({});
   const [rotating, setRotating] = useState(false);
-  const base = images[index];
+  // 索引夹取：跨页翻页时父组件先切换页面、再回填索引，中间会有一帧越界，夹取后不会闪一下空白
+  const safeIndex = images.length ? Math.min(Math.max(index, 0), images.length - 1) : 0;
+  const base = images[safeIndex];
   const img = (base && rotated[base.id]) || base;
   const siteUrl = typeof window !== "undefined" ? window.location.origin : "";
 
@@ -47,6 +62,7 @@ export function Lightbox({
     setPreviewLoaded(false);
     setHdLoaded(false);
     setHdRetry(0);
+    setShowOriginal(false);
   }, [img?.rawUrl]);
 
   // 手机返回键：打开灯箱时压一条历史记录，按返回先关闭灯箱，而不是直接离开页面/回到登录页。
@@ -101,11 +117,20 @@ export function Lightbox({
     });
   }, [index, images]);
 
-  const prev = useCallback(
-    () => onNavigate((index - 1 + images.length) % images.length),
-    [index, images.length, onNavigate]
-  );
-  const next = useCallback(() => onNavigate((index + 1) % images.length), [index, images.length, onNavigate]);
+  const prev = useCallback(() => {
+    if (index > 0) onNavigate(index - 1);
+    else if (hasPrevPage && onPageEdge) void onPageEdge("prev");
+    else onNavigate((images.length - 1 + images.length) % images.length);
+  }, [index, images.length, hasPrevPage, onPageEdge, onNavigate]);
+  const next = useCallback(() => {
+    if (index < images.length - 1) onNavigate(index + 1);
+    else if (hasNextPage && onPageEdge) void onPageEdge("next");
+    else onNavigate((index + 1) % images.length);
+  }, [index, images.length, hasNextPage, onPageEdge, onNavigate]);
+
+  // 计数按「全部照片」显示：offset（本页之前的张数）+ 本页内位置；拿不到总数时退化为本页计数
+  const pos = offset + safeIndex + 1;
+  const count = total ?? offset + images.length;
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -172,7 +197,7 @@ export function Lightbox({
         <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] py-1.5 pl-3 pr-2.5 text-xs text-white/85 backdrop-blur-md">
           <span className="max-w-[38vw] truncate sm:max-w-[46vw]">{img.filename}</span>
           <span className="shrink-0 tabular-nums text-white/40">
-            {index + 1}/{images.length}
+            {pos}/{count}
           </span>
         </div>
         <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md">
@@ -203,6 +228,20 @@ export function Lightbox({
           >
             <Download className="h-4 w-4" />
           </Button>
+          {img.kind !== "video" && (
+            <Button
+              variant="ghost"
+              aria-label={showOriginal ? "适应窗口" : "查看原图"}
+              aria-pressed={showOriginal}
+              title={showOriginal ? "切回适应窗口" : "在当前画面直接显示原始像素"}
+              className={`h-8 rounded-full px-2.5 text-xs font-normal ${
+                showOriginal ? "bg-white/15 text-white hover:bg-white/20" : "text-white/75 hover:bg-white/10 hover:text-white"
+              }`}
+              onClick={() => setShowOriginal((v) => !v)}
+            >
+              {showOriginal ? "适应窗口" : "查看原图"}
+            </Button>
+          )}
           {canRotate && img.kind !== "video" && (
             <>
               <Button
@@ -261,6 +300,18 @@ export function Lightbox({
             playsInline
             className="anim-zoom-in max-h-full max-w-full"
           />
+        ) : showOriginal ? (
+          // 原图模式：不做缩放适配，按原始像素铺开，超出窗口时容器内滚动
+          <div className="h-full w-full overflow-auto">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              key={`${img.id}-orig`}
+              src={img.rawUrl}
+              alt={img.filename}
+              className="mx-auto block max-w-none"
+              draggable={false}
+            />
+          </div>
         ) : (
           /* 预览档垫底（1600px WebP，几百 KB，秒级就绪）+ 原图覆盖（就绪后无缝替换）。
              容器恒定占满内容区、inset-0 m-auto 居中：加载前后图片位置零跳变 */
@@ -315,7 +366,7 @@ export function Lightbox({
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="px-1 tabular-nums">
-              {index + 1} / {images.length}
+              {pos} / {count}
             </span>
             <button onClick={next} aria-label="下一张" className="rounded-full p-1.5 transition-colors hover:bg-white/10">
               <ChevronRight className="h-4 w-4" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Loader2, Play, Search, Upload, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +28,13 @@ export function DailyAlbumClient() {
     ...(to ? { to: new Date(`${to}T23:59:59.999`).toISOString() } : {}),
   });
   const [preview, setPreview] = useState<number | null>(null);
+  // 灯箱跨页：在页首/页尾继续翻时先标记方向，新页数据到达后再定位到首张或末张
+  const [previewEdge, setPreviewEdge] = useState<"prev" | "next" | null>(null);
+  useEffect(() => {
+    if (!previewEdge || items.length === 0) return;
+    setPreview(previewEdge === "next" ? 0 : items.length - 1);
+    setPreviewEdge(null);
+  }, [items, previewEdge]);
   const hasFilter = owner || from || to;
 
   // 直接上传到日常记录：文件按站点存储设置写入（对象存储即进桶），上传成功后自动发一条动态，
@@ -189,7 +196,20 @@ export function DailyAlbumClient() {
 
       {/* 灯箱放大查看（当前页内可左右切换，ESC 关闭） */}
       {preview !== null && (
-        <Lightbox images={items} index={preview} onClose={() => setPreview(null)} onNavigate={setPreview} />
+        <Lightbox
+          images={items}
+          index={preview}
+          onClose={() => setPreview(null)}
+          onNavigate={setPreview}
+          total={total}
+          offset={(page - 1) * 24}
+          hasPrevPage={page > 1}
+          hasNextPage={hasNext}
+          onPageEdge={(dir) => {
+            setPreviewEdge(dir);
+            void gotoPage(dir === "next" ? page + 1 : page - 1);
+          }}
+        />
       )}
     </div>
   );

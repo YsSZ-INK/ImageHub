@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, FolderPlus, Trash2, X, Link2, UploadCloud, ChevronDown, ZoomIn, Play, Images, ImageOff, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,13 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
   const [albumId, setAlbumId] = useState("");
   // 灯箱预览：当前页内索引
   const [preview, setPreview] = useState<number | null>(null);
+  // 灯箱跨页：在页首/页尾继续翻时先标记方向，新页数据到达后再定位到首张或末张
+  const [previewEdge, setPreviewEdge] = useState<"prev" | "next" | null>(null);
+  useEffect(() => {
+    if (!previewEdge || items.length === 0) return;
+    setPreview(previewEdge === "next" ? 0 : items.length - 1);
+    setPreviewEdge(null);
+  }, [items, previewEdge]);
   // 外链分享弹窗：展示加载好的原图 + 各格式复制
   const [shareFor, setShareFor] = useState<ImageDTO | null>(null);
 
@@ -508,6 +515,14 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
           onNavigate={setPreview}
           canRotate
           onRotated={() => loadPage(page)}
+          total={total}
+          offset={(page - 1) * 24}
+          hasPrevPage={page > 1}
+          hasNextPage={hasNext}
+          onPageEdge={(dir) => {
+            setPreviewEdge(dir);
+            void gotoPage(dir === "next" ? page + 1 : page - 1);
+          }}
         />
       )}
     </div>

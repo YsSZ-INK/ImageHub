@@ -24,12 +24,19 @@ export default async function ImageDetailPage({ params }: { params: Promise<{ id
           <span className="max-w-md truncate">{img.filename}</span>
           <VisibilityBadge visibility={img.visibility} />
         </h1>
-        <a
-          href={`/api/images/${id}/download`}
-          className="text-sm text-primary hover:underline"
-        >
-          下载{img.kind === "video" ? "视频" : "原图"}
-        </a>
+        <div className="flex items-center gap-3">
+          {img.kind !== "video" && (
+            <a href={img.rawUrl} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">
+              查看原图
+            </a>
+          )}
+          <a
+            href={`/api/images/${id}/download`}
+            className="text-sm text-primary hover:underline"
+          >
+            下载{img.kind === "video" ? "视频" : "原图"}
+          </a>
+        </div>
       </div>
 
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">

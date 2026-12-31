@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Loader2, FolderMinus, FolderPlus, Trash2, X, Pencil, Image as ImageIcon, ChevronLeft, ChevronDown, Images, ImageOff, Play, ZoomIn } from "lucide-react";
@@ -41,7 +41,7 @@ export function AlbumDetailClient({
 }) {
   const [album, setAlbum] = useState(initialAlbum);
   // 与「我的图片」一致：游标翻页（上一页/下一页/跳页），首屏用服务端已渲染的数据
-  const { items, page, hasNext, loading, loadPage, gotoPage, totalPages } = useCursorPager(
+  const { items, page, hasNext, loading, loadPage, gotoPage, totalPages, total } = useCursorPager(
     { scope: "album", albumId: album.id },
     { initialItems, initialCursor }
   );
@@ -49,6 +49,13 @@ export function AlbumDetailClient({
   const [batching, setBatching] = useState(false);
   // 灯箱预览：当前页内索引
   const [preview, setPreview] = useState<number | null>(null);
+  // 灯箱跨页：在页首/页尾继续翻时先标记方向，新页数据到达后再定位到首张或末张
+  const [previewEdge, setPreviewEdge] = useState<"prev" | "next" | null>(null);
+  useEffect(() => {
+    if (!previewEdge || items.length === 0) return;
+    setPreview(previewEdge === "next" ? 0 : items.length - 1);
+    setPreviewEdge(null);
+  }, [items, previewEdge]);
   const [editOpen, setEditOpen] = useState(false);
   // 移动相册弹窗：目标相册列表懒加载（排除当前相册）
   const [moveOpen, setMoveOpen] = useState(false);
@@ -374,7 +381,20 @@ export function AlbumDetailClient({
 
       {/* 灯箱放大查看（当前页内可左右切换，ESC 关闭；相册内不提供旋转） */}
       {preview !== null && (
-        <Lightbox images={items} index={preview} onClose={() => setPreview(null)} onNavigate={setPreview} />
+        <Lightbox
+          images={items}
+          index={preview}
+          onClose={() => setPreview(null)}
+          onNavigate={setPreview}
+          total={total}
+          offset={(page - 1) * 24}
+          hasPrevPage={page > 1}
+          hasNextPage={hasNext}
+          onPageEdge={(dir) => {
+            setPreviewEdge(dir);
+            void gotoPage(dir === "next" ? page + 1 : page - 1);
+          }}
+        />
       )}
 
       {/* 移动相册弹窗：把选中图片移到另一个相册 */}

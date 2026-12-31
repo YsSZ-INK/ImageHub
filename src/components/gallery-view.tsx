@@ -29,7 +29,7 @@ export function GalleryView({
   showOwner?: boolean;
 }) {
   const [layout, setLayout] = useState<"waterfall" | "grid">("grid");
-  const { items, page, hasNext, loading, gotoPage } = useCursorPager(query, { initialItems, initialCursor });
+  const { items, page, hasNext, loading, gotoPage, total } = useCursorPager(query, { initialItems, initialCursor });
 
   // 首屏数据未到：先给骨架，避免闪现「画廊还是空的」
   if (items.length === 0 && loading) return <GridSkeleton />;
@@ -49,7 +49,13 @@ export function GalleryView({
         </div>
       </div>
 
-      <ImageGrid items={items} layout={layout} showOwner={showOwner} showVisibility={false} />
+      <ImageGrid
+        items={items}
+        layout={layout}
+        showOwner={showOwner}
+        showVisibility={false}
+        paging={{ total, page, hasNext, goPage: (p) => void gotoPage(p) }}
+      />
 
       <Pager page={page} hasNext={hasNext} disabled={loading} onGo={gotoPage} />
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ImageOff, Play } from "lucide-react";
 import { Lightbox } from "@/components/lightbox";
 import { VisibilityBadge, ImageActions, RestoreButton } from "@/components/image-actions";
@@ -24,6 +24,7 @@ export function ImageGrid({
   showVisibility = false,
   trash = false,
   onChanged,
+  paging,
 }: {
   items: ImageDTO[];
   layout?: "waterfall" | "grid";
@@ -32,9 +33,18 @@ export function ImageGrid({
   showVisibility?: boolean;
   trash?: boolean;
   onChanged?: () => void;
+  // 分页信息（可选）：传入后灯箱可跨页浏览，计数显示「全部张数」而不是当前页张数
+  paging?: { total: number | null; page: number; hasNext: boolean; goPage: (p: number) => void };
 }) {
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [failed, setFailed] = useState<Set<string>>(new Set());
+  // 灯箱跨页：到页首/页尾继续翻时先标记方向，新页数据到达后再定位到首张或末张
+  const [edge, setEdge] = useState<"prev" | "next" | null>(null);
+  useEffect(() => {
+    if (!edge || items.length === 0) return;
+    setLightbox(edge === "next" ? 0 : items.length - 1);
+    setEdge(null);
+  }, [items, edge]);
 
   if (items.length === 0) return null;
 
@@ -109,6 +119,18 @@ export function ImageGrid({
           index={Math.min(lightbox, items.length - 1)}
           onClose={() => setLightbox(null)}
           onNavigate={setLightbox}
+          total={paging?.total ?? null}
+          offset={paging ? (paging.page - 1) * 24 : 0}
+          hasPrevPage={!!paging && paging.page > 1}
+          hasNextPage={!!paging?.hasNext}
+          onPageEdge={
+            paging
+              ? (dir) => {
+                  setEdge(dir);
+                  paging.goPage(dir === "next" ? paging.page + 1 : paging.page - 1);
+                }
+              : undefined
+          }
         />
       )}
     </>
