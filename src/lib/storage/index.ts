@@ -118,14 +118,38 @@ async function notifyR2Fallback(marker: string, err: unknown): Promise<void> {
   }
 }
 
+// 上传用途：决定套用哪套「存放位置」设置——图文动态可在站点设置里单独指定
+export type UploadPurpose = "image" | "post";
+
+// 解析本次上传实际写入的位置标记（local / r2:<n>）
+function resolveUploadMarker(
+  s: {
+    storageDriver: "local" | "r2";
+    r2UploadSlot: number;
+    postStorageDriver: "inherit" | "local" | "r2";
+    postUploadSlot: number;
+  },
+  purpose: UploadPurpose
+): string {
+  if (purpose === "post" && s.postStorageDriver !== "inherit") {
+    return s.postStorageDriver === "r2" ? `r2:${s.postUploadSlot}` : "local";
+  }
+  return s.storageDriver === "r2" ? `r2:${s.r2UploadSlot}` : "local";
+}
+
 /**
  * 上传写入（整包）：按当前设置写到目标存储；目标是对象存储且写入失败（桶满/欠费/网络）时
  * 自动降级写到本地磁盘并邮件提醒管理员（24h 去抖）。返回实际落盘的位置标记。
  */
-export async function putUpload(key: string, data: Buffer, opts: PutOptions): Promise<string> {
+export async function putUpload(
+  key: string,
+  data: Buffer,
+  opts: PutOptions,
+  purpose: UploadPurpose = "image"
+): Promise<string> {
   const s = await getSettings();
-  const useR2 = s.storageDriver === "r2";
-  const marker = useR2 ? `r2:${s.r2UploadSlot}` : "local";
+  const marker = resolveUploadMarker(s, purpose);
+  const useR2 = marker !== "local";
   try {
     await (await getStorageFor(marker)).put(key, data, opts);
     return marker;
@@ -138,10 +162,15 @@ export async function putUpload(key: string, data: Buffer, opts: PutOptions): Pr
 }
 
 /** 上传写入（流式）：同 putUpload；makeStream 工厂保证降级重试时能拿到一条新流 */
-export async function putStreamUpload(key: string, makeStream: () => Readable, opts: PutOptions & { size: number }): Promise<string> {
+export async function putStreamUpload(
+  key: string,
+  makeStream: () => Readable,
+  opts: PutOptions & { size: number },
+  purpose: UploadPurpose = "image"
+): Promise<string> {
   const s = await getSettings();
-  const useR2 = s.storageDriver === "r2";
-  const marker = useR2 ? `r2:${s.r2UploadSlot}` : "local";
+  const marker = resolveUploadMarker(s, purpose);
+  const useR2 = marker !== "local";
   try {
     await (await getStorageFor(marker)).putStream(key, makeStream(), opts);
     return marker;

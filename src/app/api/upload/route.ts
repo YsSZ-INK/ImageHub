@@ -43,6 +43,8 @@ export const POST = handle(async (req: Request) => {
   await assertAlbumAccess(user, albumId);
   // 可选可见性：默认私有；公开 = 进画廊候选（普通用户仍需审核）
   const visibility = normalizeUploadVisibility(form.get("visibility"));
+  // 用途：图文动态传 post，可按站点设置写入独立存储位置；其余一律走主上传目标
+  const purpose = form.get("purpose") === "post" ? ("post" as const) : ("image" as const);
 
   const payloads: { buf: Buffer; name: string; contentType: string }[] = [];
   for (const f of files) {
@@ -55,7 +57,7 @@ export const POST = handle(async (req: Request) => {
     payloads.push({ buf, name: f.name || "image", contentType: f.type });
   }
 
-  const { results } = await uploadImages(user, payloads, { albumId, visibility });
+  const { results } = await uploadImages(user, payloads, { albumId, visibility, purpose });
   const successCount = results.filter((r) => !("error" in r)).length;
   return NextResponse.json({ ok: true, data: { results, successCount } }, { status: successCount > 0 ? 201 : 400 });
 });

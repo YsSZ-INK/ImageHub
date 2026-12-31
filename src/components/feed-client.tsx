@@ -254,6 +254,8 @@ function Composer({
         setProgress(`上传中 ${i + 1}/${picked.length}`);
         const form = new FormData();
         form.append("file", picked[i].file);
+        // 图文动态可按站点设置写入独立的存储位置（见站点设置 → 存储设置）
+        form.append("purpose", "post");
         const up = await fetch("/api/upload", { method: "POST", body: form });
         const upJson = await up.json();
         if (!upJson.ok) throw new Error(upJson.error || "图片上传失败");

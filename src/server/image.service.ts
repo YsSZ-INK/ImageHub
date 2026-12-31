@@ -5,7 +5,7 @@ import { cachedJson, invalidateJson } from "@/lib/cache";
 import { logActivity } from "@/server/audit.service";
 import { notifyAdmins } from "@/lib/mailer";
 import { hasAccessTo } from "@/server/access.service";
-import { getStorageFor } from "@/lib/storage";
+import { getStorageFor, type UploadPurpose } from "@/lib/storage";
 import { invalidateThumb, thumbKey, THUMB_WIDTHS, THUMB_FORMATS } from "@/lib/thumb-cache";
 import { invalidateRaw } from "@/lib/raw-cache";
 import sharp from "sharp";
@@ -194,7 +194,7 @@ export async function ensureMyAlbum(userId: string) {
 export async function uploadImages(
   user: User,
   files: { buf: Buffer; name: string; contentType: string }[],
-  opts?: { albumId?: string | null; visibility?: UploadVisibility }
+  opts?: { albumId?: string | null; visibility?: UploadVisibility; purpose?: UploadPurpose }
 ): Promise<{ results: (ImageDTO | { name: string; error: string })[]; deduped: number }> {
   const results: (ImageDTO | { name: string; error: string })[] = [];
   let deduped = 0;
@@ -203,7 +203,7 @@ export async function uploadImages(
 
   for (const f of files) {
     try {
-      const dto = await uploadOne(user, f, targetAlbumId, opts?.visibility);
+      const dto = await uploadOne(user, f, targetAlbumId, opts?.visibility, opts?.purpose);
       results.push(dto);
       if ("deduped" in dto && dto.deduped) deduped++;
     } catch (err) {
@@ -230,7 +230,8 @@ async function uploadOne(
   user: User,
   f: { buf: Buffer; name: string; contentType: string },
   albumId: string | null,
-  visibility: UploadVisibility = "PRIVATE"
+  visibility: UploadVisibility = "PRIVATE",
+  purpose: UploadPurpose = "image"
 ): Promise<ImageDTO & { deduped?: boolean }> {
   // sha256 去重：同用户重复上传直接复用
   const { createHash } = await import("crypto");
@@ -260,8 +261,8 @@ async function uploadOne(
 
   // 视频（魔数识别）原样存储；图片走处理流水线（缩略图/WebP/blurhash）
   const processed = detectVideoMime(f.buf)
-    ? await processAndStoreVideo(f.buf, user.id, f.name)
-    : await processAndStoreImage(f.buf, user.id, f.name);
+    ? await processAndStoreVideo(f.buf, user.id, f.name, purpose)
+    : await processAndStoreImage(f.buf, user.id, f.name, purpose);
   const img = await prisma.image.create({
     data: {
       userId: user.id,

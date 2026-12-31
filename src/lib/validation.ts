@@ -111,6 +111,9 @@ export const adminSettingsSchema = z.object({
     )
     .max(8),
   r2UploadSlot: z.number().int().min(0).max(7),
+  // 图文动态图片的独立存放位置：inherit 跟随 storageDriver / local 本地 / r2 写入 postUploadSlot
+  postStorageDriver: z.enum(["inherit", "local", "r2"]),
+  postUploadSlot: z.number().int().min(0).max(7),
   // 邮件（SMTP）配置：host 为空表示未配置；端口 0 表示未设置
   smtpHost: z.string().max(255).trim(),
   smtpPort: z.number().int().min(0).max(65535),

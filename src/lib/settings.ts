@@ -38,6 +38,9 @@ export type SiteSettings = {
   // R2 存储桶槽位列表（可添加多个）；r2UploadSlot 为新上传写入的桶下标
   r2Slots: R2SlotConfig[];
   r2UploadSlot: number;
+  // 图文动态图片的独立存储位置：inherit 跟随上面的主上传目标 | local 本地磁盘 | r2 写入 postUploadSlot
+  postStorageDriver: "inherit" | "local" | "r2";
+  postUploadSlot: number;
   // 邮件（SMTP）配置：host 为空表示未配置；端口 0 表示未设置
   smtpHost: string;
   smtpPort: number;
@@ -72,6 +75,8 @@ const DEFAULTS: SiteSettings = {
   storageDriver: "local",
   r2Slots: [],
   r2UploadSlot: 0,
+  postStorageDriver: "inherit",
+  postUploadSlot: 0,
   smtpHost: "",
   smtpPort: 0,
   smtpSecure: true,
@@ -159,6 +164,9 @@ export async function getSettings(): Promise<SiteSettings> {
       storageDriver: map.get("storageDriver") === "r2" ? "r2" : "local",
       r2Slots,
       r2UploadSlot: Math.min(Math.max(Number(map.get("r2UploadSlot") ?? 0) || 0, 0), Math.max(r2Slots.length - 1, 0)),
+      postStorageDriver:
+        map.get("postStorageDriver") === "local" ? "local" : map.get("postStorageDriver") === "r2" ? "r2" : "inherit",
+      postUploadSlot: Math.min(Math.max(Number(map.get("postUploadSlot") ?? 0) || 0, 0), Math.max(r2Slots.length - 1, 0)),
       smtpHost: map.get("smtpHost") ?? "",
       smtpPort: Number(map.get("smtpPort") ?? 0),
       smtpSecure: (map.get("smtpSecure") ?? "true") === "true",

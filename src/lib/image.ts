@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { createHash, randomBytes } from "crypto";
 import { createReadStream, promises as fs } from "fs";
 import { encode } from "blurhash";
-import { getLocalStorage, putUpload, putStreamUpload } from "@/lib/storage";
+import { getLocalStorage, putUpload, putStreamUpload, type UploadPurpose } from "@/lib/storage";
 import { prewriteThumb, thumbKey } from "@/lib/thumb-cache";
 import { AppError } from "@/lib/api";
 
@@ -107,7 +107,8 @@ function monthKey(): string {
 export async function processAndStoreImage(
   buf: Buffer,
   userId: string,
-  originalName: string
+  originalName: string,
+  purpose: UploadPurpose = "image"
 ): Promise<ProcessedUpload> {
   const mime = detectImageMime(buf);
   if (!mime) throw new AppError("不支持的图片格式（仅允许 jpg/jpeg/png/webp/gif/avif）", 415);
@@ -178,7 +179,7 @@ export async function processAndStoreImage(
   // 对象存储写失败（桶满/欠费/网络）时 putUpload 自动降级本地并邮件提醒管理员
   const rand = randomBytes(4).toString("hex");
   const storageKey = `images/${userId}/${monthKey()}/${sha256.slice(0, 16)}-${rand}.${ext}`;
-  const marker = await putUpload(storageKey, mainBuf, { contentType: mainMime });
+  const marker = await putUpload(storageKey, mainBuf, { contentType: mainMime }, purpose);
 
   // 缩略图不上传存储（省流量省桶空间）：只写本地两级缓存（内存 + storage/.thumbs/），每天自动清一次
   // 缓存 key 与 thumb 路由的生成 key 一致，首次访问直接命中
@@ -206,7 +207,8 @@ export async function processAndStoreImage(
 export async function processAndStoreVideo(
   buf: Buffer,
   userId: string,
-  originalName: string
+  originalName: string,
+  purpose: UploadPurpose = "image"
 ): Promise<ProcessedUpload> {
   const mime = detectVideoMime(buf);
   if (!mime) throw new AppError("不支持的视频格式（仅允许 mp4/webm/mov/mkv）", 415);
@@ -216,7 +218,7 @@ export async function processAndStoreVideo(
   const ext = ALLOWED_VIDEO_MIMES[mime];
   const storageKey = `videos/${userId}/${monthKey()}/${sha256.slice(0, 16)}-${rand}.${ext}`;
   // 对象存储写失败时自动降级本地（见 putUpload）
-  const marker = await putUpload(storageKey, buf, { contentType: mime });
+  const marker = await putUpload(storageKey, buf, { contentType: mime }, purpose);
 
   return {
     filename: sanitizeName(originalName),

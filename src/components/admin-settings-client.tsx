@@ -139,7 +139,7 @@ function SyncStatusPanel() {
 
   return (
     <div className="space-y-2 border-t pt-4">
-      <Label>R2 实时同步</Label>
+      <Label>实时同步</Label>
       <p className="text-xs text-muted-foreground">
         同步方向永远是「存储桶 → 网站」：桶里新增的照片自动收录进网站（公开、归管理员），
         桶里被手动删除的照片对应记录自动清除；只增删数据库记录，<strong>绝不会</strong>把本地文件上传到存储桶。
@@ -332,6 +332,14 @@ export function AdminSettingsClient() {
         const up = form.r2Slots[idx];
         if (!(slotConfigured(up) && (up.secretAccessKey || up.hasSecret))) {
           toast.error(`上传目标 ${slotDisplayName(up, idx, form.r2Slots.length)} 配置不完整`);
+          return;
+        }
+      }
+      if (form.postStorageDriver === "r2") {
+        const idx = Math.min(form.postUploadSlot, form.r2Slots.length - 1);
+        const post = form.r2Slots[idx];
+        if (!post || !(slotConfigured(post) && (post.secretAccessKey || post.hasSecret))) {
+          toast.error("图文动态已选择对象存储，请先添加并完整配置该存储桶");
           return;
         }
       }
@@ -1428,7 +1436,7 @@ export function AdminSettingsClient() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="storage-driver">存储位置（新上传文件写入此处）</Label>
+            <Label htmlFor="storage-driver">上传图片存放位置（相册 / 我的图片）</Label>
             <Select
               id="storage-driver"
               value={form.storageDriver}
@@ -1437,6 +1445,41 @@ export function AdminSettingsClient() {
               <option value="local">本地磁盘（存放在服务器上）</option>
               <option value="r2">对象存储（R2 / OSS / COS / MinIO…，不占用服务器空间）</option>
             </Select>
+          </div>
+
+          {/* 图文动态可单独指定存放位置：默认跟随上面的上传目标 */}
+          <div className="space-y-1.5">
+            <Label htmlFor="post-storage-driver">图文动态图片存放位置</Label>
+            <Select
+              id="post-storage-driver"
+              value={form.postStorageDriver}
+              onChange={(e) =>
+                setForm({ ...form, postStorageDriver: e.target.value as SiteSettings["postStorageDriver"] })
+              }
+            >
+              <option value="inherit">跟随上面的上传图片存放位置</option>
+              <option value="local">本地磁盘（存放在服务器上）</option>
+              <option value="r2">对象存储（指定下面的桶）</option>
+            </Select>
+            {form.postStorageDriver === "r2" && (
+              <Select
+                value={String(form.postUploadSlot)}
+                onChange={(e) => setForm({ ...form, postUploadSlot: Number(e.target.value) })}
+              >
+                {form.r2Slots.length === 0 ? (
+                  <option value="0">尚未添加存储桶</option>
+                ) : (
+                  form.r2Slots.map((s, i) => (
+                    <option key={i} value={i}>
+                      {slotDisplayName(s, i, form.r2Slots.length)}
+                    </option>
+                  ))
+                )}
+              </Select>
+            )}
+            <p className="text-xs text-muted-foreground">
+              只影响之后发布的动态；已发布的文件仍按各自记录的位置正常访问。
+            </p>
           </div>
 
           {/* 公开访问域名：配置后匿名公开图的原始文件直接由对象存储/CDN 提供，图片字节不再经本站中转 */}
@@ -1480,11 +1523,12 @@ export function AdminSettingsClient() {
             )}
           </div>
 
-          {form.r2Slots.map((_, i) => (
-            <span key={i} className="block">
-              {r2Block(i)}
-            </span>
-          ))}
+          {/* 桶配置块两列排布：宽屏一行两个，窄屏自动回到单列 */}
+          <div className="grid items-start gap-3 xl:grid-cols-2">
+            {form.r2Slots.map((_, i) => (
+              <div key={i}>{r2Block(i)}</div>
+            ))}
+          </div>
 
           <p className="text-xs text-muted-foreground">
             各存储的密钥获取方式见对应表单下方的提示文字；桶无需公开访问，图片仍经本站受保护接口对外提供。
