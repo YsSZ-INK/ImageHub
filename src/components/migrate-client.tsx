@@ -74,8 +74,10 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
     rawUrl: `${i.rawUrl}?v=0`,
   }));
 
-  const fromLabel = markerLabel(from);
-  const toLabel = markerLabel(to);
+  // 位置显示名以服务端下发的 markers 为准（R2 / OSS / COS / S3 各用自己的类型名），查不到才退回通用标记名
+  const labelOf = (m: string) => markers.find((x) => x.marker === m)?.label ?? markerLabel(m);
+  const fromLabel = labelOf(from);
+  const toLabel = labelOf(to);
 
   const load = useCallback(async (p: number, marker: string) => {
     setLoading(true);
@@ -263,7 +265,7 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
             <div className="flex items-center justify-between text-sm">
               <span>
                 {running ? "迁移进行中：" : "上次迁移："}
-                {status.direction?.split(">").map(markerLabel).join(" → ")}
+                {status.direction?.split(">").map(labelOf).join(" → ")}
               </span>
               <span className="text-muted-foreground">
                 {status.done}/{status.total}{status.failed > 0 ? ` · 失败 ${status.failed}` : ""}
@@ -348,7 +350,7 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
                           )}
                         </span>
                         <span className={`absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[0.6875rem] font-medium ${markerBadgeClass(img.storage)}`}>
-                          {markerLabel(img.storage)}
+                          {labelOf(img.storage)}
                         </span>
                         <span className="absolute right-1.5 top-1.5 rounded bg-background/80 px-1.5 py-0.5 text-[0.6875rem] tabular-nums">
                           {formatBytes(img.size)}
