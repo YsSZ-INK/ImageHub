@@ -162,23 +162,43 @@ export function Lightbox({
   }
 
   return createPortal(
-    <div className="anim-fade-in fixed inset-0 z-50 flex flex-col bg-black/95" role="dialog" aria-label="图片预览">
-      <div className="flex items-center justify-between p-3 text-white">
-        <span className="text-sm truncate max-w-[50%]">
-          {img.filename} <span className="text-white/50">（{index + 1}/{images.length}）</span>
-        </span>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => setShowInfo((v) => !v)} aria-label="信息" className="text-white hover:bg-white/10">
+    <div
+      className="anim-fade-in fixed inset-0 z-50 flex flex-col bg-neutral-950/92 backdrop-blur-2xl"
+      role="dialog"
+      aria-label="图片预览"
+    >
+      {/* 顶部：两颗悬浮胶囊（文件名 / 操作），不再是一条通栏黑条 */}
+      <div className="pointer-events-none flex items-start justify-between gap-3 p-3 sm:p-4">
+        <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] py-1.5 pl-3 pr-2.5 text-xs text-white/85 backdrop-blur-md">
+          <span className="max-w-[38vw] truncate sm:max-w-[46vw]">{img.filename}</span>
+          <span className="shrink-0 tabular-nums text-white/40">
+            {index + 1}/{images.length}
+          </span>
+        </div>
+        <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowInfo((v) => !v)}
+            aria-label="信息"
+            className="h-8 w-8 rounded-full text-white/75 hover:bg-white/10 hover:text-white"
+          >
             <Info className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={copyLink} aria-label="复制站内链接" className="text-white hover:bg-white/10">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={copyLink}
+            aria-label="复制站内链接"
+            className="h-8 w-8 rounded-full text-white/75 hover:bg-white/10 hover:text-white"
+          >
             <Link2 className="h-4 w-4" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
             aria-label="下载"
-            className="text-white hover:bg-white/10"
+            className="h-8 w-8 rounded-full text-white/75 hover:bg-white/10 hover:text-white"
             onClick={() => router.push(`/api/images/${img.id}/download`)}
           >
             <Download className="h-4 w-4" />
@@ -191,7 +211,7 @@ export function Lightbox({
                 aria-label="逆时针旋转"
                 title="逆时针旋转 90°"
                 disabled={rotating}
-                className="text-white hover:bg-white/10"
+                className="h-8 w-8 rounded-full text-white/75 hover:bg-white/10 hover:text-white"
                 onClick={() => rotate("left")}
               >
                 <RotateCcw className="h-4 w-4" />
@@ -202,26 +222,32 @@ export function Lightbox({
                 aria-label="顺时针旋转"
                 title="顺时针旋转 90°"
                 disabled={rotating}
-                className="text-white hover:bg-white/10"
+                className="h-8 w-8 rounded-full text-white/75 hover:bg-white/10 hover:text-white"
                 onClick={() => rotate("right")}
               >
                 <RotateCw className="h-4 w-4" />
               </Button>
             </>
           )}
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="关闭" className="text-white hover:bg-white/10">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label="关闭"
+            className="h-8 w-8 rounded-full text-white hover:bg-white/10"
+          >
             <X className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      <div className="relative flex-1 flex items-center justify-center overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden pb-16">
         <Button
           variant="ghost"
           size="icon"
           onClick={prev}
           aria-label="上一张"
-          className="absolute left-2 z-10 text-white hover:bg-white/10 h-10 w-10"
+          className="absolute left-2 z-10 h-10 w-10 rounded-full border border-white/10 bg-white/[0.06] text-white backdrop-blur-md hover:bg-white/15 sm:left-4"
         >
           <ChevronLeft className="h-6 w-6" />
         </Button>
@@ -277,19 +303,61 @@ export function Lightbox({
           size="icon"
           onClick={next}
           aria-label="下一张"
-          className="absolute right-2 z-10 text-white hover:bg-white/10 h-10 w-10"
+          className="absolute right-2 z-10 h-10 w-10 rounded-full border border-white/10 bg-white/[0.06] text-white backdrop-blur-md hover:bg-white/15 sm:right-4"
         >
           <ChevronRight className="h-6 w-6" />
         </Button>
 
-        {showInfo && (
-          <div className="anim-fade-in absolute bottom-4 left-1/2 -translate-x-1/2 rounded-xl border border-white/10 bg-black/70 text-white text-xs p-3.5 space-y-1.5 backdrop-blur-md">
-            {img.kind !== "video" && <p>尺寸：{img.width} × {img.height}</p>}
-            <p>大小：{formatBytes(img.size)}</p>
-            <p>格式：{img.mimeType}</p>
-            <p>上传：{formatDate(img.createdAt)}</p>
-            <p className="text-white/60">← → 切换 · ESC 关闭 · I 显示/隐藏信息</p>
+        {/* 底部居中浮动胶囊：可点切换，移动端也能用 */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+          <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-white/10 bg-neutral-900/70 p-1 text-xs text-white/80 shadow-2xl backdrop-blur-md">
+            <button onClick={prev} aria-label="上一张" className="rounded-full p-1.5 transition-colors hover:bg-white/10">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="px-1 tabular-nums">
+              {index + 1} / {images.length}
+            </span>
+            <button onClick={next} aria-label="下一张" className="rounded-full p-1.5 transition-colors hover:bg-white/10">
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
+        </div>
+
+        {showInfo && (
+          <aside className="anim-fade-in absolute right-3 top-0 z-20 w-56 rounded-2xl border border-white/10 bg-neutral-900/85 p-3.5 text-xs text-white/80 shadow-2xl backdrop-blur-xl sm:right-4 sm:w-64">
+            <p className="mb-2 text-[0.6875rem] font-medium tracking-widest text-white/35">信息</p>
+            <dl className="space-y-1.5">
+              {img.kind !== "video" && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-white/45">尺寸</dt>
+                  <dd className="tabular-nums">
+                    {img.width} × {img.height}
+                  </dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-3">
+                <dt className="text-white/45">大小</dt>
+                <dd className="tabular-nums">{formatBytes(img.size)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-white/45">格式</dt>
+                <dd className="truncate">{img.mimeType}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-white/45">上传</dt>
+                <dd className="tabular-nums">{formatDate(img.createdAt)}</dd>
+              </div>
+              {img.ownerName && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-white/45">上传者</dt>
+                  <dd className="truncate">{img.ownerName}</dd>
+                </div>
+              )}
+            </dl>
+            <p className="mt-3 border-t border-white/10 pt-2 text-[0.6875rem] text-white/35">
+              ← → 切换 · ESC 关闭 · I 信息
+            </p>
+          </aside>
         )}
       </div>
     </div>,

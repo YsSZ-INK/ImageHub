@@ -263,9 +263,6 @@ export function AlbumDetailClient({
             </div>
           </div>
 
-          {/* 小字提醒：点图中央是放大细观（灯箱），点图其余处是选中 */}
-          <p className="text-xs text-muted-foreground">轻点图片中央，细观全貌；点其四周，即为选中</p>
-
           {/* 带复选框的网格：视频用 <video> 取首帧并常驻播放键，图片走缩略图 */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {items.map((img, idx) => (
