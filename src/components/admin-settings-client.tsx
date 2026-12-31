@@ -138,13 +138,8 @@ function SyncStatusPanel() {
   }
 
   return (
-    <div className="space-y-2 border-t pt-4">
-      <Label>实时同步</Label>
-      <p className="text-xs text-muted-foreground">
-        同步方向永远是「存储桶 → 网站」：桶里新增的照片自动收录进网站（公开、归管理员），
-        桶里被手动删除的照片对应记录自动清除；只增删数据库记录，<strong>绝不会</strong>把本地文件上传到存储桶。
-        每 30 秒对账一次，迁移进行中自动暂停；收录仅针对存在超过 2 分钟的图片/视频对象，以避开上传竞态。
-      </p>
+    <div className="space-y-2">
+      <p className="text-[0.6875rem] font-medium tracking-widest text-muted-foreground/70">自动同步</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={syncNow} disabled={syncing || !!sync?.running}>
           {syncing || sync?.running ? <Loader2 className="size-4 animate-spin" /> : null} 立即同步
@@ -1542,9 +1537,17 @@ export function AdminSettingsClient() {
             </Button>
           </div>
 
-          {/* 存储对账：双向核对网站记录与桶内对象 */}
+          {/* 存储同步与对账：上半部自动同步（每小时一轮），下半部手动双向核对 */}
           <div className="space-y-3 border-t pt-4">
-            <Label>存储对账</Label>
+            <Label>存储同步与对账</Label>
+            <p className="text-xs text-muted-foreground">
+              自动同步每 1 小时运行一轮，方向固定为「存储桶 → 网站」：桶里新增的照片自动收录（公开、归管理员），
+              桶里被手动删除的对应记录自动清除；只增删数据库记录，<strong>绝不会</strong>把本地文件上传到桶，
+              迁移进行中自动暂停，且只收录存在超过 2 分钟的对象以避开上传竞态。
+              需要双向差异清单（网站缺文件 / 桶内多余）时，用下面的「开始核对」手动跑一次。
+            </p>
+            <SyncStatusPanel />
+            <p className="border-t pt-3 text-[0.6875rem] font-medium tracking-widest text-muted-foreground/70">手动核对</p>
             <p className="text-xs text-muted-foreground">
               双向核对网站记录与桶内文件：① 网站有记录但桶里没有文件，可清理残留记录；
               ② 桶里有文件但网站已无记录（例如删除照片后残留），可自行决定保留或从桶内删除。
@@ -1804,9 +1807,6 @@ export function AdminSettingsClient() {
               </DialogContent>
             </Dialog>
           </div>
-
-          {/* R2 实时同步：独立子组件（自带 10s 轮询），状态更新只重渲染本面板，不拖累整页长表单 */}
-          <SyncStatusPanel />
         </CardContent>
       </Card>
         </TabsContent>

@@ -36,8 +36,8 @@ export type SyncStatus = {
 
 const INTERVAL_MS = (() => {
   const v = Number(process.env.R2_SYNC_INTERVAL_MS);
-  // 最低 10 秒：避免误写成 0/负数时把桶和数据库打成高频轮询
-  return Number.isFinite(v) && v >= 10_000 ? Math.floor(v) : 30_000;
+  // 最低 10 秒：避免误写成 0/负数时把桶和数据库打成高频轮询；默认每小时一轮
+  return Number.isFinite(v) && v >= 10_000 ? Math.floor(v) : 60 * 60_000;
 })();
 const ADOPT_AFTER_MS = 2 * 60_000;
 // 自动收录只认站点自己的上传目录布局（见 lib/image.ts）：桶里手工放的其它文件一律忽略，
