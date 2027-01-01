@@ -1,6 +1,6 @@
 # ImageHub —— 自托管私有图床 + 画廊
 
-基于 Next.js 15 + React 19 + TypeScript + Prisma 6 + Auth.js v5 + Tailwind CSS 4 的单实例自托管图床，图片与视频共用一套上传、权限与浏览链路。数据都在你自己机器上：默认水墨界面，支持导入自定义主题。
+基于 Next.js 15 + React 19 + TypeScript + Prisma 6 + Auth.js v5 + Tailwind CSS 4 的单实例自托管图床，图片与视频共用一套上传、权限与浏览链路。数据都在你自己机器上：内置「水墨 / 水墨新版 / 液态玻璃」三套皮肤，支持设置站点默认主题与导入自定义主题。
 
 ![Build](https://github.com/YsSZ-INK/ImageHub/actions/workflows/docker.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
@@ -15,8 +15,9 @@
 - 视频以首帧作封面，灯箱内直接播放，拖动进度走 Range 206
 
 **浏览与整理**
-- 瀑布流 / 等比方格；灯箱渐进加载（预览档 → 原图），`←` `→` 翻页、`Esc` 关闭，手机返回键先关灯箱
-- 灯箱内「查看原图」按窗口适配显示真原件，可切回压缩版；页码按全部照片计数，翻到页尾自动加载下一页
+- 瀑布流 / 等比方格；水墨新版与液态玻璃共用六列网格（小屏 4 列、手机 2 列），每日相册同样跟随六列
+- 图片卡片信息条常驻文件名，点铅笔即可在信息条内原位重命名：自动选中主文件名，Enter 或失焦保存、Esc 取消，只修改数据库里的展示文件名，不动存储里的文件本体
+- 灯箱渐进加载（预览档 → 原图），`←` `→` 翻页、`Esc` 关闭，手机返回键先关灯箱；灯箱内「查看原图」按窗口适配显示真原件，可切回压缩版；页码按全部照片计数，翻到页尾自动加载下一页
 - 旋转默认只本地生效（纯 CSS）；确认方向后点「应用到服务器」，才由服务端重编码原图、交换宽高、bump 版本并失效缓存
 - 公共画廊大屏模式：整屏轮播（5 秒一张，`←` `→` / 空格 / `Esc`），同样支持本地旋转
 - 「我的图片」与公共画廊按年筛选；全站统一翻页条「上一页 · 第 x / N 页 · 下一页 · 共 N 张」
@@ -36,8 +37,17 @@
 - 全站登录、登录限流、SSRF 与路径穿越防护、会话吊销；首注册门控 `SETUP_TOKEN`
 - 流式响应在客户端中断时安全销毁源流，不抛 `ERR_INVALID_STATE`
 
-**界面与运维**
-- 水墨默认主题；顶栏调色板菜单可导入自定义主题（JSON / CSS / zip 压缩包，覆盖 CSS 颜色变量，仅本机浏览器生效，可一键移除）；站点设置保存即生效；后台整包备份还原；`manage.sh` 19 项运维菜单
+**界面与主题**
+- 三套内置皮肤，均按 `html[data-skin]` 严格隔离、互不影响：
+  - **水墨**：原版宣纸与朱砂气质，宋体标题、暖白纸面、水墨底图；深色模式压暗底图保证对比度
+  - **水墨新版**：DawnUI 风格的玻璃工作台，六列网格、常驻文件名信息条、渐入画廊与悬停光效
+  - **液态玻璃**：基于 `liquid-glass-react` 的液态玻璃材质，顶栏 Dock（透明背景）、侧栏、工具栏与卡片均由折射玻璃层渲染，配合背景模糊、高光描边与色散
+- 顶栏调色板菜单可随时切换皮肤（写入 Cookie 记住本机选择）；超级管理员可在「站点设置 → 默认界面主题」或调色板菜单底部「将当前主题设为站点默认」，未单独选择过主题的访客跟随站点默认，已选过的用户不受影响；默认主题会在菜单名称后标注「默认」
+- 自定义主题导入：支持 JSON / CSS / zip 压缩包，覆盖 CSS 颜色变量，仅存于当前浏览器 localStorage、仅本机生效，可一键移除恢复当前皮肤默认配色
+- 水墨 / 水墨新版统一 de-ai 细节：8px 间距节奏、中性表面、1.5px 线性图标、等宽数字；信息条标签保留语义配色
+
+**运维与备份**
+- 站点设置保存即生效；后台整包备份还原；`manage.sh` 19 项运维菜单；`/api/health` 健康检查
 
 ## 快速开始
 
@@ -89,6 +99,7 @@ curl http://localhost:3000/api/health   # {"ok":true,"db":"up"}
 npm install
 npm run db:push     # SQLite 建表（prisma/dev.db）
 npm run dev         # http://localhost:3000
+npm run check       # 类型检查 + 单元测试（vitest）
 ```
 
 生产用 PostgreSQL（`prisma/schema.prisma`），本地用 SQLite（`prisma/schema.dev.prisma`），模型一致。改模型后本地跑 `npm run db:push`，生产执行迁移：
@@ -115,12 +126,16 @@ cd ~/ImageHub && bash manage.sh     # 交互菜单（19 项，也支持子命令
 imagehub/
 ├── prisma/            # PostgreSQL / SQLite 两套 schema 与迁移
 ├── src/app/           # 页面与 API 路由（App Router）
-├── src/components/    # 画廊、灯箱、大屏轮播、通知、分页、上传、迁移、设置
+├── src/components/    # 画廊、灯箱、大屏轮播、通知、分页、上传、迁移、设置、皮肤与皮肤切换
 ├── src/server/        # 图片 / 动态与评论 / 通知 / 授权 / 迁移 / 对账 / 同步 / 分片
-├── src/lib/           # 会话、校验、存储驱动、缓存、限流、皮肤
+├── src/lib/           # 会话、校验、存储驱动、缓存、限流、皮肤、自定义主题解析
 ├── install.sh / manage.sh
 └── Dockerfile / docker-compose.yml
 ```
+
+## 第三方致谢
+
+液态玻璃皮肤使用 [liquid-glass-react](https://github.com/rdev/liquid-glass-react)；水墨新版 / 液态玻璃的交互与渐显效果参考 [DawnUI](https://github.com/csuyincs-creator/dawnui) 的交互模式；部分基础组件参考 [shadcn/ui](https://github.com/shadcn-ui/ui)。完整许可文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 许可
 

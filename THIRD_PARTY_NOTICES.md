@@ -1,6 +1,6 @@
 # liquid-glass-react
 
-Liquid glass dock effect for the "水墨新版" skin, using https://github.com/rdev/liquid-glass-react .
+Liquid glass materials for the "液态玻璃" (glass) skin — including the transparent top-bar dock, sidebar, toolbar and image cards — using https://github.com/rdev/liquid-glass-react .
 
 MIT License
 
@@ -14,7 +14,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 # DawnUI
 
-The navigation, lighting, expansion, carousel and dock interactions are native React/CSS adaptations of DawnUI interaction patterns, including Elastic Tabs and Prism Dock. Source: https://github.com/csuyincs-creator/dawnui
+For the "水墨新版" (ink2) and "液态玻璃" (glass) skins, the navigation, lighting, expansion and carousel interactions are native React/CSS adaptations of DawnUI interaction patterns, including Elastic Tabs and Prism Dock. Source: https://github.com/csuyincs-creator/dawnui
 
 Formation Switch and Blur-up Image adaptations from https://github.com/csuyincs-creator/dawnui .
 
