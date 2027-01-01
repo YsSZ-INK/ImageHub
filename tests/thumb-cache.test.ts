@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { thumbKey, THUMB_FORMATS, THUMB_WIDTHS } from "@/lib/thumb-cache";
 
 describe("缩略图缓存键", () => {
-  it("由存储标记 + 对象键 + 宽度 + 格式组成，便于三处（路由/预热/失效）共用", () => {
+  it("由存储标记 + 对象键 + 宽度 + 格式 + 缓存世代号组成，便于三处（路由/预热/失效）共用", () => {
     expect(thumbKey("r2:0", "images/u1/2026-01/a.jpg", 400, "webp")).toBe(
-      "r2:0:images/u1/2026-01/a.jpg:w400:webp"
+      "r2:0:images/u1/2026-01/a.jpg:w400:webp:o1"
     );
   });
 
