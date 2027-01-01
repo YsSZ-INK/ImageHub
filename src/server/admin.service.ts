@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/api";
 import { getStorageFor } from "@/lib/storage";
-import { invalidateImageView } from "@/server/image.service";
+import { invalidateImageView, clearAlbumCovers, purgeDerivedCaches } from "@/server/image.service";
 import { markerLabel, slotDisplayName } from "@/lib/markers";
 import { getSettings } from "@/lib/settings";
 import { deleteAccount } from "@/server/user.service";
@@ -185,8 +185,23 @@ export async function adminPurgeImage(id: string) {
   if (!img) throw new AppError("图片不存在", 404);
   // 按记录的实际存放位置删除（local / r2:<n>）；配额为实时聚合，无需扣减
   const storage = await getStorageFor(img.storage);
+  // 相册封面是无外键的普通字段，先清掉引用，避免相册封面指向已删除的图
+  await clearAlbumCovers([id]);
   await prisma.image.delete({ where: { id } });
   await invalidateImageView(id);
+  // 本机缩略图/原图磁盘缓存一并清理，彻底删除后本地不留残留文件
+  purgeDerivedCaches(img);
+  // 原本属于某条图文动态：删完若该动态既无照片也无文字，连动态一起删除（评论随动态级联清掉），
+  // 否则 feed 里会留一张只有作者和时间的空卡片
+  if (img.postId) {
+    const post = await prisma.post.findUnique({
+      where: { id: img.postId },
+      select: { caption: true, _count: { select: { images: true } } },
+    });
+    if (post && post._count.images === 0 && !post.caption.trim()) {
+      await prisma.post.delete({ where: { id: img.postId } });
+    }
+  }
   // 存储对象删除失败不阻塞记录删除，但要留日志：残留对象可在「站点设置 → 桶内多余文件核对」中清理
   // 缩略图不入对象存储，thumbKey 多为空串，不能拿空键去调用删除（否则会试图删掉存储根目录）
   const keys = img.thumbKey ? [img.storageKey, img.thumbKey] : [img.storageKey];

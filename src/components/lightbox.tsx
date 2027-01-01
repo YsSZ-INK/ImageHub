@@ -400,7 +400,7 @@ export function Lightbox({
               </div>
               {img.ownerName && (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-white/45">上传者</dt>
+                  <dt className="text-white/45">用户</dt>
                   <dd className="truncate">{img.ownerName}</dd>
                 </div>
               )}

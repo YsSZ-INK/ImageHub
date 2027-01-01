@@ -75,7 +75,7 @@ export default async function ImageDetailPage({ params }: { params: Promise<{ id
                 </p>
                 {img.ownerName && (
                   <p className="flex justify-between">
-                    <span className="text-muted-foreground">上传者</span>
+                    <span className="text-muted-foreground">用户</span>
                     <span>{img.ownerName}</span>
                   </p>
                 )}
