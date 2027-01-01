@@ -254,7 +254,8 @@ export async function prewarmThumbs() {
           // 白白消耗 CPU 与内存 LRU 空间
           await getThumb(thumbKey(img.storage, img.storageKey, 400, "webp"), async () => {
             const raw = await storage.get(img.storageKey);
-            return sharp(raw).resize({ width: 400, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+            // 与 thumb 路由保持一致：先按 EXIF 方向摆正再缩放（否则预热出来的缩略图是旋转 90° 的）
+            return sharp(raw).rotate().resize({ width: 400, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
           });
         } catch {
           // 网络差或文件缺失：跳过，下轮预热补

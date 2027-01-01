@@ -86,6 +86,9 @@ export type ProcessedUpload = {
   height: number;
   sha256: string;
   blurhash: string | null;
+  // 另存的未重编码原件（查看原图/下载用）；动图原样存储或写失败时为 null
+  originalKey?: string | null;
+  originalMime?: string | null;
 };
 
 function sanitizeName(name: string): string {
@@ -183,6 +186,25 @@ export async function processAndStoreImage(
   const storageKey = `images/${userId}/${monthKey()}/${sha256.slice(0, 16)}-${rand}.${ext}`;
   const marker = await putUpload(storageKey, mainBuf, { contentType: mainMime }, purpose);
 
+  // 另存一份未重编码的原件：主文件在保存时会被摆正、剥 EXIF 并重编码（JPEG 有损），
+  // 「查看原图 / 下载」要的正是上传时的真实字节，所以额外存一份。
+  // 动图（mainBuf === buf）本身已是原样字节，无需重复存；原件写完发现落到别的存储驱动就放弃，避免读取错位
+  let originalKey: string | null = null;
+  let originalMime: string | null = null;
+  if (mainBuf !== buf) {
+    const origKey = `originals/${userId}/${monthKey()}/${sha256.slice(0, 16)}-${rand}.${ALLOWED_MIMES[mime]}`;
+    try {
+      const origMarker = await putUpload(origKey, buf, { contentType: mime }, purpose);
+      if (origMarker === marker) {
+        originalKey = origKey;
+        originalMime = mime;
+      }
+    } catch (err) {
+      // 原件保存失败不阻塞上传：只是没有「真原图」，仍可用存储文件
+      console.error("[upload] 原图另存失败:", err);
+    }
+  }
+
   // 缩略图不上传存储（省流量省桶空间）：只写本地两级缓存（内存 + storage/.thumbs/），每天自动清一次
   // 缓存 key 与 thumb 路由的生成 key 一致，首次访问直接命中
   if (thumbBuf) prewriteThumb(thumbKey(marker, storageKey, 400, "webp"), thumbBuf);
@@ -199,6 +221,8 @@ export async function processAndStoreImage(
     height,
     sha256,
     blurhash,
+    originalKey,
+    originalMime,
   };
 }
 

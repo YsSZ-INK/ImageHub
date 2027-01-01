@@ -49,7 +49,11 @@ export const GET = handle(async (req: Request, { params }: { params: Promise<{ i
     buf = await getThumb(thumbKey(img.storage, img.storageKey, width, fmt), async () => {
       const storage = await getStorageFor(img.storage);
       const raw = await storage.get(img.storageKey);
-      const base = sharp(raw).resize({ width, withoutEnlargement: true });
+      const base = sharp(raw)
+        // 按 EXIF 方向先摆正再缩放：老照片（上传时未做方向归一）原图带 Orientation 标记，
+        // 不 rotate 会横屏照片显示成旋转 90°。无 EXIF 时 rotate() 为空操作
+        .rotate()
+        .resize({ width, withoutEnlargement: true });
       return fmt === "avif"
         ? base.avif({ quality: width >= 1600 ? 62 : 55 }).toBuffer()
         : base.webp({ quality: width >= 1600 ? 82 : 78 }).toBuffer();

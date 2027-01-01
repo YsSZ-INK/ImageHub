@@ -42,6 +42,8 @@ export type ImageDTO = {
   // 归属：前端据此判断「能否删除」（本人 / 超级管理员）
   ownerId: string;
   ownerName?: string;
+  // 上传时的原始字节（未重编码）：查看原图 / 下载用；没有另存原件时回落到 rawUrl
+  originalUrl: string;
 };
 
 export function toDTO(img: Image & { user?: { name: string } }): ImageDTO {
@@ -66,6 +68,7 @@ export function toDTO(img: Image & { user?: { name: string } }): ImageDTO {
     version: v,
     thumbUrl: `/api/images/${img.id}/thumb?v=${v}`,
     rawUrl: `/api/images/${img.id}/raw?v=${v}`,
+    originalUrl: img.originalKey ? `/api/images/${img.id}/raw?v=${v}&orig=1` : `/api/images/${img.id}/raw?v=${v}`,
     ownerId: img.userId,
     ownerName: img.user?.name,
   };
@@ -111,7 +114,10 @@ export async function getImageForView(id: string, viewer: Viewer | null, include
 }
 
 // 直链文件服务所需的字段快照（raw/thumb 高频读缓存的值类型）
-export type PublicImageSnapshot = Pick<Image, "id" | "mimeType" | "storage" | "storageKey" | "thumbKey" | "filename" | "version">;
+export type PublicImageSnapshot = Pick<
+  Image,
+  "id" | "mimeType" | "storage" | "storageKey" | "thumbKey" | "filename" | "version" | "originalKey" | "originalMime"
+>;
 
 // 匿名直链快速路径：缓存「匿名可见」图片行（已发布 + 公开），raw/thumb 免查库直出。
 // Redis 30 秒 / 进程内存兜底；友链需登录（不缓存）、私有/审核中/已删除不缓存，每次走完整校验。
@@ -128,6 +134,8 @@ export async function getImageForPublicView(id: string): Promise<PublicImageSnap
         thumbKey: true,
         filename: true,
         version: true,
+        originalKey: true,
+        originalMime: true,
         visibility: true,
         status: true,
         deletedAt: true,
@@ -291,6 +299,8 @@ async function uploadOne(
       height: processed.height,
       sha256: processed.sha256,
       blurhash: processed.blurhash,
+      originalKey: processed.originalKey ?? null,
+      originalMime: processed.originalMime ?? null,
       albumId,
       // 默认私有：不进公共画廊；可选友链/公开（公开 = 进画廊候选，普通用户审核通过后才真正展示）
       visibility,
@@ -503,7 +513,7 @@ export async function listImages(p: ListParams): Promise<{ items: ImageDTO[]; ne
 // 用 min/max 聚合而非全表扫描，几十万行也只走一次索引
 export async function listImageYears(p: {
   viewer: Viewer;
-  scope: "mine" | "album";
+  scope: "mine" | "album" | "gallery";
   albumId?: string;
   storage?: string;
   gallery?: "in" | "out";
@@ -512,6 +522,10 @@ export async function listImageYears(p: {
   if (p.scope === "mine") {
     where.userId = p.viewer.id;
     applyMineFilters(where, p.gallery, p.albumId);
+  } else if (p.scope === "gallery") {
+    // 公共画廊：仅公开且已过审，动态照片归日常记录不参与
+    where.visibility = "PUBLIC";
+    where.status = "PUBLISHED";
   } else {
     if (!p.albumId) throw new AppError("缺少相册参数", 400);
     const album = await prisma.album.findUnique({ where: { id: p.albumId } });
@@ -617,9 +631,11 @@ export async function updateImage(id: string, viewer: Viewer, data: { filename?:
   return toDTO(img);
 }
 
-// 旋转照片（仅图片主人/超级管理员）：读取原图 → sharp 旋转 → 原位写回 → 更新宽高 → 失效各级缓存。
-// 90°/270° 旋转会交换宽高；version 自增让原图/缩略图 URL 换新，浏览器跳过 immutable 缓存立即显示新图
-export async function rotateImage(id: string, viewer: Viewer, dir: "left" | "right") {
+// 把方向真正写到服务器（仅图片主人/超级管理员）：读原图 → sharp 顺时针旋转 deg 度 → 原位写回 →
+// 90°/270° 交换宽高 → version 自增让原图/缩略图 URL 换新（跳过 immutable 缓存）→ 失效各级缓存。
+// 灯箱里的旋转默认只在本机预览，只有用户点「应用到服务器」才会走到这里
+export async function rotateImage(id: string, viewer: Viewer, deg: number) {
+  if (deg !== 90 && deg !== 180 && deg !== 270) throw new AppError("旋转角度不合法", 400);
   const img = await assertOwnership(id, viewer);
   if (img.mimeType.startsWith("video/")) throw new AppError("视频不支持旋转", 400);
   // 动图（GIF）与 AVIF 旋转需重编码/丢帧，仅支持常见静态位图格式
@@ -629,8 +645,7 @@ export async function rotateImage(id: string, viewer: Viewer, dir: "left" | "rig
 
   const storage = await getStorageFor(img.storage);
   const raw = await storage.get(img.storageKey);
-  const angle = dir === "left" ? 270 : 90;
-  let pipe = sharp(raw).rotate(angle);
+  let pipe = sharp(raw).rotate(deg);
   if (img.mimeType === "image/jpeg") pipe = pipe.jpeg();
   else if (img.mimeType === "image/png") pipe = pipe.png();
   else pipe = pipe.webp();
@@ -638,8 +653,23 @@ export async function rotateImage(id: string, viewer: Viewer, dir: "left" | "rig
 
   await storage.put(img.storageKey, outBuf, { contentType: img.mimeType });
 
-  // 90°/270° 交换宽高（正方形交换后数值不变）
-  const swap = img.width !== img.height;
+  // 原件同步旋转：否则「查看原图」会看到未转动的旧方向
+  if (img.originalKey) {
+    try {
+      let opipe = sharp(raw).rotate(deg);
+      const omime = img.originalMime ?? img.mimeType;
+      if (omime === "image/jpeg") opipe = opipe.jpeg();
+      else if (omime === "image/png") opipe = opipe.png();
+      else if (omime === "image/webp") opipe = opipe.webp();
+      else opipe = opipe.toFormat((omime.split("/")[1] ?? "jpeg") as keyof sharp.FormatEnum);
+      await storage.put(img.originalKey, await opipe.toBuffer(), { contentType: omime });
+    } catch (err) {
+      console.error("[rotate] 原件旋转失败，保留原方向:", err);
+    }
+  }
+
+  // 90°/270° 交换宽高（180° 与正方形交换后数值不变）
+  const swap = deg !== 180 && img.width !== img.height;
   const updated = await prisma.image.update({
     where: { id },
     data: {
@@ -657,7 +687,7 @@ export async function rotateImage(id: string, viewer: Viewer, dir: "left" | "rig
   }
   invalidateRaw(`${img.storage}:${img.storageKey}`);
 
-  await logActivity(viewer.id, "rotate", `把「${img.filename}」${dir === "left" ? "逆时针" : "顺时针"}旋转 90°`);
+  await logActivity(viewer.id, "rotate", `把「${img.filename}」顺时针旋转 ${deg}°`);
   return toDTO(updated);
 }
 

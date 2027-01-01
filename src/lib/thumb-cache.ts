@@ -133,7 +133,9 @@ export const THUMB_WIDTHS = [400, 800, 1600, 2560] as const;
 export const THUMB_FORMATS: ThumbFormat[] = ["avif", "webp"];
 
 export function thumbKey(storage: string, storageKey: string, width: number, fmt: ThumbFormat) {
-  return `${storage}:${storageKey}:w${width}:${fmt}`;
+  // 末尾的 o1 是「缩略图已按 EXIF 方向摆正」的缓存世代号：
+  // 老缓存里存的是未旋转的缩略图，加上世代号后这些旧条目自然失效，无需手工清缓存
+  return `${storage}:${storageKey}:w${width}:${fmt}:o1`;
 }
 
 // 上传时已生成好缩略图：直接进两级缓存，首次访问零生成

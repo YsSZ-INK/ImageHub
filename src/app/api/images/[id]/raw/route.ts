@@ -12,5 +12,10 @@ export const runtime = "nodejs";
  */
 export const GET = handle(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
-  return serveMediaFile(req, id, { download: new URL(req.url).searchParams.get("download") === "1" });
+  const sp = new URL(req.url).searchParams;
+  // orig=1 → 另存的未重编码原件（查看原图用）；无原件时自动回落到存储文件
+  return serveMediaFile(req, id, {
+    download: sp.get("download") === "1",
+    original: sp.get("orig") === "1",
+  });
 });

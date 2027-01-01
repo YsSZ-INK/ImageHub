@@ -73,6 +73,7 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
     thumbUrl: `${i.thumbUrl}?v=0`,
     rawUrl: `${i.rawUrl}?v=0`,
     ownerId: "",
+    originalUrl: `${i.rawUrl}?v=0`,
   }));
 
   // 位置显示名以服务端下发的 markers 为准（R2 / OSS / COS / S3 各用自己的类型名），查不到才退回通用标记名

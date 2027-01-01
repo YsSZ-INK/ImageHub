@@ -62,6 +62,10 @@ model Image {
   filename   String
   storageKey String
   thumbKey   String
+  // 上传时的原始字节（未重编码、保留 EXIF）：仅「查看原图 / 下载」使用。
+  // 为空表示这张图没有另存原件（动图原样存储、或上线前的老数据）
+  originalKey  String?
+  originalMime String?
   mimeType   String
   size       BigInt
   width      Int

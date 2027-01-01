@@ -66,6 +66,26 @@ export async function listPosts(
   return { items, nextCursor: hasMore ? rows[take - 1].id : null };
 }
 
+// 「按年分类」下拉的可选年份：取 feed 里可见动态的最早/最晚发布年份，降序返回（min/max 聚合，不做计数）
+export async function listPostYears(): Promise<number[]> {
+  const agg = await prisma.post.aggregate({
+    where: {
+      OR: [
+        { images: { none: {} } },
+        { images: { some: { deletedAt: null, visibility: "PUBLIC", status: "PUBLISHED" } } },
+      ],
+    },
+    _min: { createdAt: true },
+    _max: { createdAt: true },
+  });
+  const min = agg._min.createdAt;
+  const max = agg._max.createdAt;
+  if (!min || !max) return [];
+  const years: number[] = [];
+  for (let y = max.getFullYear(); y >= min.getFullYear(); y--) years.push(y);
+  return years;
+}
+
 // ============ 发布动态 ============
 // 支持纯文字动态；带图时图片必须属于本人且未删除。
 // 图片随发布立即公开（visibility PUBLIC + status PUBLISHED），无需审核即可在 feed 中展示；

@@ -169,14 +169,16 @@ input[type="date"]::-webkit-datetime-edit-day-field:focus {
     opacity: 1;
   }
 }
+/* 入场缩放用独立的 scale 属性：animation 里的 transform 会永久覆盖元素自身的 inline transform
+   （灯箱本地旋转就是写在 transform 上的，之前点了没反应就是这个原因） */
 @keyframes zoom-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    scale: 0.96;
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    scale: 1;
   }
 }
 /* 居中定位弹窗专用：位移由 translate 属性（Tailwind -translate-1/2）负责，动画只做缩放 */

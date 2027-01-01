@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, ImagePlus, Send, Trash2, ChevronDown, Play, CalendarDays, MessageCircle, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { DateField } from "@/components/date-field";
@@ -58,6 +58,25 @@ export function FeedClient({ me }: { me: { name: string; avatarUrl: string | nul
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [preset, setPreset] = useState<string | null>(null);
+  // 按年分类：选中某一年时按整年区间筛选（覆盖自定义日期），年份选项来自 /api/posts/years
+  const [year, setYear] = useState("");
+  const [years, setYears] = useState<number[]>([]);
+  // 日期输入校验：日期框内部报告非法（如 2 月 30 日），再叠加「开始晚于结束」的判断
+  const [fromErr, setFromErr] = useState<string | null>(null);
+  const [toErr, setToErr] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/posts/years")
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.ok) setYears(json.data.years ?? []);
+      })
+      .catch(() => {});
+  }, []);
+  // 实际参与请求的区间：年份优先，其次自定义日期
+  const effFrom = year ? `${year}-01-01` : from;
+  const effTo = year ? `${year}-12-31` : to;
+  const rangeErr = effFrom && effTo && effFrom > effTo ? "开始日期不能晚于结束日期" : null;
+  const dateErr = fromErr ?? toErr ?? rangeErr;
   // 快捷时间区间：一键选定，免去手动输入日期；再点一次取消
   const PRESETS: { label: string; days: number }[] = [
     { label: "今天", days: 0 },
@@ -66,6 +85,7 @@ export function FeedClient({ me }: { me: { name: string; avatarUrl: string | nul
     { label: "近30天", days: 30 },
   ];
   function applyPreset(p: { label: string; days: number }) {
+    setYear("");
     if (preset === p.label) { setFrom(""); setTo(""); setPreset(null); return; }
     const today = new Date();
     if (p.days === 1) {
@@ -114,9 +134,18 @@ export function FeedClient({ me }: { me: { name: string; avatarUrl: string | nul
   );
 
   useEffect(() => {
-    load(null, from, to);
+    load(null, effFrom, effTo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, from, to]);
+  }, [load, effFrom, effTo]);
+
+  // 回车立即筛选：日期不合法时只提示、不请求，避免把错误条件发出去
+  const applyNow = useCallback(() => {
+    if (dateErr) {
+      toast.error(dateErr);
+      return;
+    }
+    load(null, effFrom, effTo);
+  }, [dateErr, load, effFrom, effTo]);
 
   async function removePost(p: FeedPost) {
     if (!confirm(`删除这条动态？动态里的图片将一并移入回收站。`)) return;
@@ -137,37 +166,89 @@ export function FeedClient({ me }: { me: { name: string; avatarUrl: string | nul
     <div className="mx-auto w-full max-w-3xl space-y-4 xl:max-w-4xl">
       <h1 className="text-xl font-bold">图文动态</h1>
 
-      {/* 时间筛选：快捷区间一键选择，日期框仅用于自定义范围（大号控件，逐段输入） */}
-      <div className="rounded-xl border border-foreground/10 bg-background/55 p-4 backdrop-blur-md">
-        <div className="space-y-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <CalendarDays className="mr-1 h-5 w-5 text-muted-foreground" />
-            {PRESETS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className={`h-9 rounded-full border px-4 text-sm transition-colors ${
-                  preset === p.label
-                    ? "border-transparent bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-                onClick={() => applyPreset(p)}
-              >
-                {p.label}
-              </button>
+      {/* 时间筛选：一行紧凑控件——年份下拉 + 快捷区间胶囊 + 自定义日期（可键入/点日历），回车立即筛选 */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 px-2 py-1.5 text-sm">
+        <CalendarDays className="ml-1 h-4 w-4 shrink-0 text-muted-foreground" />
+        {years.length > 0 && (
+          <Select
+            value={year}
+            onChange={(e) => {
+              setYear(e.target.value);
+              setFrom("");
+              setTo("");
+              setPreset(null);
+            }}
+            className="h-8 w-28 text-xs"
+            title="按年份筛选"
+          >
+            <option value="">全部年份</option>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y} 年
+              </option>
             ))}
-            {(from || to) && (
-              <Button variant="ghost" size="sm" className="h-9 px-3 text-sm" onClick={() => { setFrom(""); setTo(""); setPreset(null); }}>
-                清除
-              </Button>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <DateField value={from} onChange={(v) => { setFrom(v); setPreset(null); }} />
-            <span className="text-base text-muted-foreground">至</span>
-            <DateField value={to} onChange={(v) => { setTo(v); setPreset(null); }} />
-          </div>
+          </Select>
+        )}
+        <div className="flex flex-wrap items-center gap-1">
+          {PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              className={`h-7 rounded-full px-2.5 text-xs transition-colors ${
+                preset === p.label
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+              onClick={() => applyPreset(p)}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
+        <span className="mx-0.5 hidden h-4 w-px bg-border sm:block" />
+        <DateField
+          value={from}
+          onChange={(v) => {
+            setFrom(v);
+            setPreset(null);
+            setYear("");
+          }}
+          className="h-9"
+          showPicker
+          invalid={!!fromErr}
+          onError={setFromErr}
+          onEnter={applyNow}
+        />
+        <span className="text-sm text-muted-foreground">至</span>
+        <DateField
+          value={to}
+          onChange={(v) => {
+            setTo(v);
+            setPreset(null);
+            setYear("");
+          }}
+          className="h-9"
+          showPicker
+          invalid={!!toErr}
+          onError={setToErr}
+          onEnter={applyNow}
+        />
+        {dateErr && <span className="text-xs text-destructive">{dateErr}</span>}
+        {(from || to || year) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto h-8 text-xs"
+            onClick={() => {
+              setFrom("");
+              setTo("");
+              setYear("");
+              setPreset(null);
+            }}
+          >
+            清除
+          </Button>
+        )}
       </div>
 
       <Composer me={me} onPublished={() => load(null, from, to)} />

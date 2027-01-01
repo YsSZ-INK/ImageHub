@@ -24,9 +24,9 @@ import { getSettings } from "@/lib/settings";
 export async function serveMediaFile(
   req: Request,
   id: string,
-  opts: { download?: boolean; requireLogin?: boolean } = {}
+  opts: { download?: boolean; requireLogin?: boolean; original?: boolean } = {}
 ) {
-  const { download = false, requireLogin = false } = opts;
+  const { download = false, requireLogin = false, original = false } = opts;
   const viewer = await getCurrentUser();
   if (requireLogin && !viewer) {
     return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 });
@@ -57,20 +57,25 @@ export async function serveMediaFile(
 
   // 按记录的实际存放位置取文件（local / r2）
   const storage = await getStorageFor(img.storage);
-  const key = img.storageKey;
+  // 要「真原图」时优先取另存的原始字节（未重编码、未剥 EXIF）；没有原件（动图 / 老数据）回落到存储文件
+  const useOriginal = original && !!img.originalKey;
+  const key = useOriginal ? (img.originalKey as string) : img.storageKey;
+  const contentType = useOriginal && img.originalMime ? img.originalMime : img.mimeType;
 
   const headers: Record<string, string> = {
-    "Content-Type": img.mimeType,
+    "Content-Type": contentType,
     // 公开图可能被改私有 / 删除，因此不能发 immutable 长缓存：否则已持有旧 URL 的匿名访客或 CDN
     // 在一年内仍能取到内容（等于访问控制被绕过）。5 分钟足够覆盖撤回，配合下方 ETag 304，
     // 重复访问的额外成本仅为一次条件请求，远小于「删了图还人人可见」的风险。
     "Cache-Control": `${viewer ? "private" : "public"}, max-age=300`,
     // 版本号参与 ETag：旋转等原位重写后 ETag 随之变化，配合 max-age 也不会拿到旧内容
-    ETag: `W/"${img.id}-${img.version}"`,
+    ETag: `W/"${img.id}-${img.version}${useOriginal ? "-orig" : ""}"`,
     "X-Content-Type-Options": "nosniff",
   };
   if (download && viewer) {
-    headers["Content-Disposition"] = `attachment; filename*=UTF-8''${encodeURIComponent(img.filename)}`;
+    // 下载一律给原件：文件名与内容保持一致（另存原件时用原始扩展名）
+    const dlName = useOriginal ? img.filename.replace(/\.[^.]+$/, `.${(contentType.split("/")[1] ?? "jpg").replace("jpeg", "jpg")}`) : img.filename;
+    headers["Content-Disposition"] = `attachment; filename*=UTF-8''${encodeURIComponent(dlName)}`;
   }
 
   // 条件请求：内容未变直接 304（带 Range 的请求不参与，交给下面的区间逻辑）

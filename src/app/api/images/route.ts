@@ -38,10 +38,10 @@ export const GET = handle(async (req: Request) => {
     owner: url.searchParams.get("owner") ?? undefined,
     from: parseDate(url.searchParams.get("from")),
     to: parseDate(url.searchParams.get("to")),
+    // 按年分类：整年区间（我的图片 / 相册 / 公共画廊）
+    year: Number(url.searchParams.get("year")) || undefined,
     // 日常记录（虚拟相册）：仅统计图文动态关联的图片
     posted: url.searchParams.get("posted") === "1" ? true : undefined,
-    // 画廊分页不显示总页数，省掉一次 COUNT 全表扫描
-    withTotal: scope !== "gallery",
   });
   return ok({ items, nextCursor, total });
 });

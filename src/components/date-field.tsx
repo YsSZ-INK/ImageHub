@@ -17,6 +17,18 @@ function valid(s: Seg): boolean {
   return d <= new Date(y, mo, 0).getDate();
 }
 
+// 分段输入的错误提示：月份越界 / 该月没有这一天 / 年份过早，返回 null 表示没问题
+function segError(s: Seg): string | null {
+  if (!s.y && !s.m && !s.d) return null;
+  if (s.y.length === 4 && (Number(s.y) < 1900 || Number(s.y) > 2999)) return "年份需在 1900–2999 之间";
+  if (s.m.length === 2 && (Number(s.m) < 1 || Number(s.m) > 12)) return "月份需在 01–12 之间";
+  if (s.m.length === 2 && s.d.length === 2) {
+    const max = new Date(Number(s.y || 2000), Number(s.m), 0).getDate();
+    if (Number(s.d) < 1 || Number(s.d) > max) return `该月只有 ${max} 天`;
+  }
+  return null;
+}
+
 // 自定义分段日期输入：年 / 月 / 日 三段，点击某段后逐位键入数字，输满自动跳下一段。
 // showPicker 时点进输入框即弹出月历面板（也可直接把日期敲进去），不额外占一个图标按钮；
 // 面板在选中日期或敲满合法日期后自动收起。
@@ -25,12 +37,21 @@ export function DateField({
   onChange,
   className,
   showPicker = false,
+  invalid = false,
+  onError,
+  onEnter,
 }: {
   value: string; // YYYY-MM-DD，空串表示未选
   onChange: (v: string) => void;
   className?: string;
   // 是否附带日历面板：点进输入框弹出，保留键盘输入；输满合法日期后自动收起
   showPicker?: boolean;
+  // 错误态（红框）：由外部根据 onError 的结果传入
+  invalid?: boolean;
+  // 输入过程中发现非法（月份越界、2 月 30 日等）时回调提示文案，合法或清空时为 null
+  onError?: (msg: string | null) => void;
+  // 在任一输入段按回车时触发，用于「回车立即筛选」
+  onEnter?: () => void;
 }) {
   const [seg, setSeg] = useState<Seg>(() =>
     value ? { y: value.slice(0, 4), m: value.slice(5, 7), d: value.slice(8, 10) } : { y: "", m: "", d: "" }
@@ -49,6 +70,8 @@ export function DateField({
   useEffect(() => {
     if (emitted.current === value) return;
     setSeg(value ? { y: value.slice(0, 4), m: value.slice(5, 7), d: value.slice(8, 10) } : { y: "", m: "", d: "" });
+    onError?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   // 打开面板时把视图定位到当前值（没有则回到今天所在月份）
@@ -71,6 +94,7 @@ export function DateField({
   function setSegAt(i: number, digits: string) {
     const next = { ...seg, [KEYS[i]]: digits };
     setSeg(next);
+    onError?.(segError(next));
     if (valid(next)) {
       const v = fmt(next);
       emitted.current = v;
@@ -88,7 +112,12 @@ export function DateField({
   }
 
   function onKeyDown(i: number, e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Backspace" && e.currentTarget.value === "" && i > 0) {
+    if (e.key === "Enter") {
+      // 回车立即筛选：不依赖输满自动触发，输入框内任意位置按回车都生效
+      e.preventDefault();
+      setOpen(false);
+      onEnter?.();
+    } else if (e.key === "Backspace" && e.currentTarget.value === "" && i > 0) {
       e.preventDefault();
       refs[i - 1].current?.focus();
       const prev = seg[KEYS[i - 1]];
@@ -108,6 +137,7 @@ export function DateField({
     setSeg({ y: String(y), m: pad(m), d: pad(d) });
     emitted.current = v;
     onChange(v);
+    onError?.(null);
     setOpen(false);
   }
 
@@ -142,6 +172,7 @@ export function DateField({
         className={cn(
           "inline-flex h-11 items-center gap-0.5 rounded-md border border-border bg-background/60 px-2 shadow-sm backdrop-blur-sm transition-all hover:border-foreground/25",
           focus >= 0 && "border-ring ring-2 ring-ring/25",
+          invalid && "border-destructive ring-2 ring-destructive/30",
           className
         )}
         // 点进输入框即弹出日历面板（不再单独占用一个日历图标按钮）

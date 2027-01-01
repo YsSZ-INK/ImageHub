@@ -10,7 +10,7 @@ import { formatBytes, formatDate, buildSnippets, preloadRaw } from "@/lib/utils"
 import type { ImageDTO } from "@/server/image.service";
 
 // 灯箱：键盘可操作（← → 切换，ESC 关闭），图片带 alt；
-// canRotate 开启后（本人图片）提供左右旋转 90°，旋转后原位写回并即时刷新
+// canRotate 开启后（本人图片）提供左右旋转 90°——纯本地预览角度，不改服务器上的图片
 export function Lightbox({
   images,
   index,
@@ -29,6 +29,7 @@ export function Lightbox({
   onClose: () => void;
   onNavigate: (i: number) => void;
   canRotate?: boolean;
+  // 旋转写回服务器成功后回调：父组件用它刷新列表，让列表里的缩略图也换成新方向
   onRotated?: (img: ImageDTO) => void;
   // 跨页浏览：offset = 当前页之前的张数，total = 全部张数；到页首/页尾时通过 onPageEdge 让列表翻页
   total?: number | null;
@@ -47,15 +48,30 @@ export function Lightbox({
   const [hdLoaded, setHdLoaded] = useState(false);
   // 原图回源失败（网络差超时）自动重试：key 变化触发重新加载，最多 2 次
   const [hdRetry, setHdRetry] = useState(0);
-  // 原图模式：在灯箱内直接以原始像素显示（不缩放适配），点按钮随时切回「适应窗口」
+  // 原图模式：显示上传时的原始字节（未重编码），依然按窗口适配，不放大铺开
   const [showOriginal, setShowOriginal] = useState(false);
-  // 旋转后的本地覆盖：id → 旋转接口返回的新 DTO（带新 version 的 URL），灯箱立即显示，无需等列表刷新
-  const [rotated, setRotated] = useState<Record<string, ImageDTO>>({});
-  const [rotating, setRotating] = useState(false);
+  // 本地预览角度：id → 累计角度（90 的倍数）。只影响灯箱里的显示，服务端图片不变
+  const [localRot, setLocalRot] = useState<Record<string, number>>({});
+  // 已经把方向写回服务器的结果：id → 旋转接口返回的新 DTO（带新 version 的 URL），列表刷新前先用它显示
+  const [saved, setSaved] = useState<Record<string, ImageDTO>>({});
+  const [applying, setApplying] = useState(false);
+  // 内容区尺寸：转 90°/270° 后图片外接矩形会反过来，用它算一个 ≤1 的缩放系数，保证整张图仍在窗口内
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   // 索引夹取：跨页翻页时父组件先切换页面、再回填索引，中间会有一帧越界，夹取后不会闪一下空白
   const safeIndex = images.length ? Math.min(Math.max(index, 0), images.length - 1) : 0;
   const base = images[safeIndex];
-  const img = (base && rotated[base.id]) || base;
+  const img = (base && saved[base.id]) || base;
+  const spin = img ? (((localRot[img.id] ?? 0) % 360) + 360) % 360 : 0;
+  // 旋转 90°/270° 时的等比缩小系数：先按窗口算出正常适配比例，再按转过后的外接矩形收一次
+  let fitScale = 1;
+  if (spin % 180 !== 0 && img && img.width > 0 && img.height > 0 && box.w > 0 && box.h > 0) {
+    const fitted = Math.min(box.w / img.width, box.h / img.height);
+    fitScale = Math.min(1, box.w / (img.height * fitted), box.h / (img.width * fitted));
+  }
+  const imgTransform = `rotate(${spin}deg)${fitScale < 1 ? ` scale(${fitScale.toFixed(4)})` : ""}`;
+  // 覆盖层要加载的地址：默认压缩版原图，切到原图模式换成上传时的原件
+  const hdSrc = img ? (showOriginal ? img.originalUrl ?? img.rawUrl : img.rawUrl) : undefined;
   const siteUrl = typeof window !== "undefined" ? window.location.origin : "";
 
   useEffect(() => {
@@ -64,6 +80,23 @@ export function Lightbox({
     setHdRetry(0);
     setShowOriginal(false);
   }, [img?.rawUrl]);
+
+  // 切换「压缩版 / 原件」时重新走一遍加载：垫底的预览档先顶上，原件就绪后无缝替换
+  useEffect(() => {
+    setHdLoaded(false);
+    setHdRetry(0);
+  }, [hdSrc]);
+
+  // 观测内容区尺寸（窗口缩放、灯箱重新挂载），供上面旋转适配计算使用
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const update = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [portalReady, img?.id]);
 
   // 手机返回键：打开灯箱时压一条历史记录，按返回先关闭灯箱，而不是直接离开页面/回到登录页。
   // onClose 用 ref 持有，避免父组件每次渲染传新函数导致重复 pushState。
@@ -163,26 +196,49 @@ export function Lightbox({
     }
   }
 
-  // 旋转当前图片（左转/右转 90°）：成功后用返回值本地覆盖显示，并通知父组件刷新列表数据
-  async function rotate(dir: "left" | "right") {
-    if (!img || rotating) return;
-    setRotating(true);
+  // 旋转当前图片（左转/右转 90°）：只累加本地 CSS 角度，服务端图片不动。
+  // 想把方向真正写回服务器时，点旁边的「应用到服务器」由用户自己决定
+  function rotate(dir: "left" | "right") {
+    if (!img) return;
+    const id = img.id;
+    const delta = dir === "right" ? 90 : -90;
+    setLocalRot((r) => ({ ...r, [id]: (r[id] ?? 0) + delta }));
+  }
+
+  // 把当前本地角度写回服务器：服务端重编码原图并自增 version，成功后清掉本地角度、
+  // 用返回的新 DTO 顶替显示（同 URL 已进缓存，无缝替换），并通知父组件刷新列表
+  async function applyRotation() {
+    if (!img || applying || spin === 0) return;
+    const target = img;
+    const deg = spin;
+    setApplying(true);
     try {
-      const res = await fetch(`/api/images/${img.id}/rotate`, {
+      const res = await fetch(`/api/images/${target.id}/rotate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dir }),
+        body: JSON.stringify({ deg }),
       });
       const json = await res.json();
-      if (json.ok) {
-        setRotated((r) => ({ ...r, [img.id]: json.data }));
-        onRotated?.(json.data);
-        toast.success(dir === "left" ? "已逆时针旋转 90°" : "已顺时针旋转 90°");
-      } else toast.error(json.error);
+      if (!json.ok) {
+        toast.error(json.error);
+        return;
+      }
+      const next = json.data as ImageDTO;
+      // 新图先解码完成再切换，避免「先归零变回原方向、再转回来」的闪烁
+      await new Promise<void>((resolve) => {
+        const pre = new Image();
+        pre.onload = () => resolve();
+        pre.onerror = () => resolve();
+        pre.src = next.rawUrl;
+      });
+      setLocalRot((r) => ({ ...r, [target.id]: 0 }));
+      setSaved((s) => ({ ...s, [target.id]: next }));
+      onRotated?.(next);
+      toast.success("已把旋转应用到服务器");
     } catch {
       toast.error("网络错误，请稍后再试");
     } finally {
-      setRotating(false);
+      setApplying(false);
     }
   }
 
@@ -231,15 +287,19 @@ export function Lightbox({
           {img.kind !== "video" && (
             <Button
               variant="ghost"
-              aria-label={showOriginal ? "适应窗口" : "查看原图"}
+              aria-label={showOriginal ? "切回压缩版" : "查看原图"}
               aria-pressed={showOriginal}
-              title={showOriginal ? "切回适应窗口" : "在当前画面直接显示原始像素"}
+              title={
+                showOriginal
+                  ? "正在显示上传时的原始文件，点击切回压缩版"
+                  : "显示上传时的原始文件（未重编码），按窗口适配不放大"
+              }
               className={`h-8 rounded-full px-2.5 text-xs font-normal ${
                 showOriginal ? "bg-white/15 text-white hover:bg-white/20" : "text-white/75 hover:bg-white/10 hover:text-white"
               }`}
               onClick={() => setShowOriginal((v) => !v)}
             >
-              {showOriginal ? "适应窗口" : "查看原图"}
+              {showOriginal ? "压缩版" : "查看原图"}
             </Button>
           )}
           {canRotate && img.kind !== "video" && (
@@ -248,8 +308,7 @@ export function Lightbox({
                 variant="ghost"
                 size="icon"
                 aria-label="逆时针旋转"
-                title="逆时针旋转 90°"
-                disabled={rotating}
+                title="逆时针旋转 90°（仅本地预览，不修改服务器图片）"
                 className="h-8 w-8 rounded-full text-white/75 hover:bg-white/10 hover:text-white"
                 onClick={() => rotate("left")}
               >
@@ -259,13 +318,26 @@ export function Lightbox({
                 variant="ghost"
                 size="icon"
                 aria-label="顺时针旋转"
-                title="顺时针旋转 90°"
-                disabled={rotating}
+                title="顺时针旋转 90°（仅本地预览，不修改服务器图片）"
                 className="h-8 w-8 rounded-full text-white/75 hover:bg-white/10 hover:text-white"
                 onClick={() => rotate("right")}
               >
                 <RotateCw className="h-4 w-4" />
               </Button>
+              {/* 用户自己决定这次旋转要不要落到服务器：只有本地转过才出现，转回 0° 自动隐藏 */}
+              {spin !== 0 && (
+                <Button
+                  variant="ghost"
+                  aria-label="应用到服务器"
+                  title={`把当前方向（顺时针 ${spin}°）写回服务器，列表与分享链接都会跟着变`}
+                  disabled={applying}
+                  className="h-8 rounded-full bg-amber-400/15 px-2.5 text-xs font-normal text-amber-200 hover:bg-amber-400/25 hover:text-amber-100"
+                  onClick={applyRotation}
+                >
+                  {applying ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+                  应用到服务器
+                </Button>
+              )}
             </>
           )}
           <Button
@@ -300,22 +372,11 @@ export function Lightbox({
             playsInline
             className="anim-zoom-in max-h-full max-w-full"
           />
-        ) : showOriginal ? (
-          // 原图模式：不做缩放适配，按原始像素铺开，超出窗口时容器内滚动
-          <div className="h-full w-full overflow-auto">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key={`${img.id}-orig`}
-              src={img.rawUrl}
-              alt={img.filename}
-              className="mx-auto block max-w-none"
-              draggable={false}
-            />
-          </div>
         ) : (
-          /* 预览档垫底（1600px WebP，几百 KB，秒级就绪）+ 原图覆盖（就绪后无缝替换）。
-             容器恒定占满内容区、inset-0 m-auto 居中：加载前后图片位置零跳变 */
-          <div className="relative h-full w-full">
+          /* 预览档垫底（1600px WebP，几百 KB，秒级就绪）+ 目标版本覆盖（压缩版原图 / 上传原件）。
+             容器恒定占满内容区、inset-0 m-auto 居中：加载前后图片位置零跳变；
+             旋转是本地 CSS 变换，90°/270° 时用 fitScale 等比缩小，整张图仍然完整可见 */
+          <div ref={boxRef} className="relative h-full w-full">
             {!previewLoaded && !hdLoaded && (
               <Loader2 className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/40" />
             )}
@@ -327,7 +388,8 @@ export function Lightbox({
                 alt=""
                 aria-hidden
                 onLoad={() => setPreviewLoaded(true)}
-                className={`anim-zoom-in absolute inset-0 m-auto max-h-full max-w-full object-contain select-none transition-opacity duration-200 ${
+                style={{ transform: imgTransform }}
+                className={`anim-zoom-in absolute inset-0 m-auto max-h-full max-w-full object-contain select-none transition-[opacity,transform] duration-200 ${
                   previewLoaded ? "opacity-100" : "opacity-0"
                 }`}
                 draggable={false}
@@ -335,14 +397,15 @@ export function Lightbox({
             )}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              key={`${img.id}-${hdRetry}`}
-              src={img.rawUrl}
+              key={`${img.id}-${showOriginal ? "orig" : "hd"}-${hdRetry}`}
+              src={hdSrc}
               alt={img.filename}
               onLoad={() => setHdLoaded(true)}
               onError={() => {
                 if (hdRetry < 2) setTimeout(() => setHdRetry((n) => n + 1), 8000);
               }}
-              className={`anim-zoom-in absolute inset-0 m-auto max-h-full max-w-full object-contain select-none transition-opacity duration-300 ${
+              style={{ transform: imgTransform }}
+              className={`anim-zoom-in absolute inset-0 m-auto max-h-full max-w-full object-contain select-none transition-[opacity,transform] duration-300 ${
                 hdLoaded ? "opacity-100" : "opacity-0"
               }`}
               draggable={false}

@@ -65,6 +65,9 @@ model Image {
   filename   String
   storageKey String
   thumbKey   String
+  // 上传时的原始字节（未重编码、保留 EXIF）：仅「查看原图 / 下载」使用
+  originalKey  String?
+  originalMime String?
   mimeType   String
   // 字节数用 BigInt：视频不限单文件大小，超过 2GB 会撑爆 PG 的 int4
   size       BigInt
