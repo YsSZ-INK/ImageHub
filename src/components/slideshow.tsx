@@ -17,6 +17,10 @@ export function Slideshow({
 }) {
   const [index, setIndex] = useState(Math.min(Math.max(startIndex, 0), Math.max(items.length - 1, 0)));
   const [playing, setPlaying] = useState(true);
+  const [direction, setDirection] = useState<"next" | "prev">("next");
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
+  }, []);
   // 本地预览角度：id → 累计角度（90 的倍数）。只影响大屏里的显示，服务端图片不变
   const [localRot, setLocalRot] = useState<Record<string, number>>({});
   // 舞台尺寸：转 90°/270° 后图片外接矩形会反过来，用它算一个 ≤1 的缩放系数，保证整张图仍完整可见
@@ -33,8 +37,8 @@ export function Slideshow({
   }
   const imgTransform = `rotate(${spin}deg)${fitScale < 1 ? ` scale(${fitScale.toFixed(4)})` : ""}`;
 
-  const next = useCallback(() => setIndex((i) => Math.min(i + 1, items.length - 1)), [items.length]);
-  const prev = useCallback(() => setIndex((i) => Math.max(i - 1, 0)), []);
+  const next = useCallback(() => { setDirection("next"); setIndex((i) => Math.min(i + 1, items.length - 1)); }, [items.length]);
+  const prev = useCallback(() => { setDirection("prev"); setIndex((i) => Math.max(i - 1, 0)); }, []);
   // 旋转当前图片（左转/右转 90°）：纯本地视觉预览，不请求服务端、不改服务器上的图片
   const rotate = useCallback((dir: "left" | "right") => {
     const target = items[safeIndex];
@@ -107,8 +111,15 @@ export function Slideshow({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black" role="dialog" aria-label="大屏模式">
+      {img.kind !== "video" && <div key={`light-${img.id}`} aria-hidden className="carousel-light" style={{ backgroundImage: `url("${img.thumbUrl}&w=400")` }} />}
+      <div className="carousel-neighbors" aria-hidden="true">
+        {[items[safeIndex - 1], items[safeIndex + 1]].map((neighbor, side) => neighbor && neighbor.kind !== "video" ? (
+          <div key={neighbor.id} className={side === 0 ? "carousel-neighbor previous" : "carousel-neighbor next"}
+            style={{ backgroundImage: `url("${neighbor.thumbUrl}&w=400")` }} />
+        ) : null)}
+      </div>
       {/* 图片 / 视频：整屏等比显示，四周留一点边距 */}
-      <div ref={stageRef} className="absolute inset-0 flex items-center justify-center p-3 sm:p-6">
+      <div ref={stageRef} className="carousel-stage absolute inset-0 flex items-center justify-center p-3 sm:p-6">
         {img.kind === "video" ? (
           <video
             key={img.id}
@@ -119,15 +130,16 @@ export function Slideshow({
             className="max-h-full max-w-full"
           />
         ) : (
-          /* eslint-disable-next-line @next/next/no-img-element */
+          <div key={img.id} className="carousel-frame" data-direction={direction}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            key={img.id}
             src={`${img.thumbUrl}&w=2560`}
             alt={img.filename}
             style={{ transform: imgTransform }}
             className="max-h-full max-w-full object-contain transition-transform duration-200 select-none"
             draggable={false}
           />
+          </div>
         )}
       </div>
 

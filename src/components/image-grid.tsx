@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FormationGallery } from "@/components/formation-gallery";
+import { ProgressiveImage } from "@/components/progressive-image";
 import { ImageOff, Play } from "lucide-react";
 import { Lightbox } from "@/components/lightbox";
 import { VisibilityBadge, ImageActions, RestoreButton } from "@/components/image-actions";
@@ -52,6 +54,8 @@ export function ImageGrid({
   const card = (img: ImageDTO, idx: number) => (
     <figure
       key={img.id}
+      data-formation-item={img.id}
+      data-preview-id={img.id}
       className="group relative overflow-hidden rounded-xl border border-border/70 bg-muted/30 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-lg hover:shadow-foreground/10"
     >
       {/* 缩略图走受保护路由；blurhash 占位 */}
@@ -75,8 +79,9 @@ export function ImageGrid({
           </span>
         </>
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <ProgressiveImage
+          key={img.id}
+          placeholder={`${img.thumbUrl}&w=400`}
           src={img.thumbUrl}
           srcSet={thumbSrcSet(img.thumbUrl)}
           sizes={layout === "grid" ? GRID_SIZES : MASONRY_SIZES}
@@ -112,7 +117,9 @@ export function ImageGrid({
 
   return (
     <>
-      {layout === "waterfall" ? <div className="masonry">{items.map(card)}</div> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{items.map(card)}</div>}
+      <FormationGallery layout={layout}>
+        {layout === "waterfall" ? <div className="masonry">{items.map(card)}</div> : <div className="workspace-image-grid grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{items.map(card)}</div>}
+      </FormationGallery>
       {lightbox !== null && visible.length > 0 && (
         <Lightbox
           images={items}

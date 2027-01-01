@@ -1,6 +1,6 @@
 # ImageHub —— 自托管私有图床 + 画廊
 
-基于 Next.js 15 + React 19 + TypeScript + Prisma 6 + Auth.js v5 + Tailwind CSS 4 的单实例自托管图床，图片与视频共用一套上传、权限与浏览链路。数据都在你自己机器上：默认水墨界面，可一键切换云蓝皮肤。
+基于 Next.js 15 + React 19 + TypeScript + Prisma 6 + Auth.js v5 + Tailwind CSS 4 的单实例自托管图床，图片与视频共用一套上传、权限与浏览链路。数据都在你自己机器上：默认水墨界面，支持导入自定义主题。
 
 ![Build](https://github.com/YsSZ-INK/ImageHub/actions/workflows/docker.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
@@ -37,7 +37,7 @@
 - 流式响应在客户端中断时安全销毁源流，不抛 `ERR_INVALID_STATE`
 
 **界面与运维**
-- 水墨（默认）/ 云蓝双皮肤；站点设置保存即生效；后台整包备份还原；`manage.sh` 19 项运维菜单
+- 水墨默认主题；顶栏调色板菜单可导入自定义主题（JSON / CSS / zip 压缩包，覆盖 CSS 颜色变量，仅本机浏览器生效，可一键移除）；站点设置保存即生效；后台整包备份还原；`manage.sh` 19 项运维菜单
 
 ## 快速开始
 

@@ -3,6 +3,7 @@ import { isAdminRole } from "@/lib/roles";
 import { adminStats } from "@/server/admin.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatBytes, formatDate } from "@/lib/utils";
+import { ExpandableCard } from "@/components/expandable-card";
 
 // 统计面板：核心计数 + 近 7 天上传趋势 + 存储位置分布 + 上传 Top5 + 最近注册用户
 export default async function AdminPage() {
@@ -36,7 +37,7 @@ export default async function AdminPage() {
         ))}
       </div>
 
-      <Card>
+      <ExpandableCard label="近 7 天上传趋势">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">近 7 天上传趋势</CardTitle>
         </CardHeader>
@@ -58,7 +59,7 @@ export default async function AdminPage() {
             })}
           </div>
         </CardContent>
-      </Card>
+      </ExpandableCard>
 
       <div className="grid gap-3 lg:grid-cols-3">
         {/* 存储位置分布：各位置图片数与占用，标签与侧栏/筛选一致 */}

@@ -96,6 +96,7 @@ export function AlbumsClient({ isAdmin }: { isAdmin?: boolean }) {
         {albums.map((a) => (
             <div
               key={a.id}
+              data-reveal-item
               className="group overflow-hidden rounded-xl border border-foreground/10 bg-background/55 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-lg hover:shadow-foreground/10"
             >
               {/* 封面：可点击进入相册 */}
@@ -161,6 +162,7 @@ function DailyCard({ daily, isAdmin }: { daily: { total: number; coverUrl: strin
   return (
     <Link
       href="/albums/daily"
+      data-reveal-item
       className="group overflow-hidden rounded-xl border border-foreground/10 bg-background/55 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-lg hover:shadow-foreground/10"
     >
       <div className="relative block aspect-[3/2] overflow-hidden bg-muted/30">

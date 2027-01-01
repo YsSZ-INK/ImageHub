@@ -162,8 +162,9 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
   return (
     <div className="flex min-h-[calc(100vh-6rem)] flex-col space-y-4">
       {/* 筛选行：位置 / 画廊 两组分段胶囊 + 相册下拉；每组只占一个圆角容器，比一排描边按钮更紧凑 */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="workspace-toolbar flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="workspace-toolbar-label"><span className="workspace-toolbar-dot" />图片筛选</div>
           {[
             {
               title: "位置",
@@ -234,7 +235,7 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
       ) : (
         <>
           {/* 选中与批量操作合成一条：默认只有勾选 / 全选，选中后才展开批量按钮 */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-2 py-1.5">
+          <div className="workspace-batch-bar flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-2 py-1.5">
             {/* 选中本页开关 + 已选计数合并为一个控件：勾选即选中本页，文字实时显示已选张数 */}
             <label className="flex cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground" title="勾选选中本页全部图片，取消勾选清除本页选中">
               <input
@@ -334,7 +335,7 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
           </div>
 
           {/* 带复选框的网格（同一页出现多个年份时按年份分段） */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          <div className="workspace-image-grid grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {items.map((img, idx) => {
               const y = new Date(img.createdAt).getFullYear();
               const firstOfYear = idx === 0 || new Date(items[idx - 1].createdAt).getFullYear() !== y;
@@ -349,7 +350,7 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
                       <span className="h-px flex-1 bg-border" />
                     </div>
                   )}
-                  <div className="group overflow-hidden rounded-lg border border-border">
+                  <div data-reveal-item data-preview-id={img.id} className="workspace-image-card group relative overflow-hidden rounded-lg border border-border">
                 <div className="relative">
                 {img.kind === "video" ? (
                   <video
@@ -412,7 +413,8 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
                 </p>
                 </div>
                 {/* 图片下方信息条：五格均分铺满图片宽度（外链 / 存储位置 / 画廊 / 可见性 / 大小），统一胶囊样式 */}
-              <div className="grid w-full grid-cols-5 gap-0.5 border-t bg-muted/50 px-1.5 py-1">
+              <div className="workspace-image-meta grid w-full grid-cols-5 gap-0.5 border-t bg-muted/50 px-1.5 py-1">
+                <p className="workspace-image-name" title={img.filename}>{img.filename}</p>
                 <Button
                   variant="outline"
                   className="inline-flex h-4 w-full items-center justify-center gap-0.5 rounded px-0.5 text-[0.625rem] leading-none"

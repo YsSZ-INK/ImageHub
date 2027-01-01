@@ -16,7 +16,7 @@ export async function InkBackdrop() {
   const src = INK_BACKGROUNDS[idx] ?? INK_BACKGROUNDS[0];
 
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
+    <div aria-hidden className="ink-backdrop pointer-events-none fixed inset-0 -z-10">
       {/* 水墨背景图，全浓（同首页） */}
       <div
         className="absolute inset-0 bg-cover bg-center"

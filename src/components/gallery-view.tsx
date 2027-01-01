@@ -68,7 +68,9 @@ export function GalleryView({
   return (
     <div className="space-y-4">
       {/* 顶部工具行：年份下拉（有年份可选时才出现）+ 布局切换 */}
-      <div className="flex items-center justify-end gap-2">
+      <div className="workspace-toolbar flex items-center justify-end gap-2">
+        <div className="workspace-toolbar-label"><span className="workspace-toolbar-dot" />图片浏览 <span className="text-xs font-normal text-muted-foreground">{total !== null ? `共 ${total} 张` : ""}</span></div>
+        <div className="flex flex-wrap items-center gap-2">
         {supportsYear && years.length > 0 && (
           <Select
             value={year}
@@ -101,6 +103,7 @@ export function GalleryView({
           <Button variant={layout === "grid" ? "secondary" : "ghost"} size="icon" aria-label="方格" onClick={() => setLayout("grid")}>
             <LayoutGrid className="h-4 w-4" />
           </Button>
+        </div>
         </div>
       </div>
 

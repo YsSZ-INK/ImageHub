@@ -257,173 +257,345 @@ main {
   contain-intrinsic-size: auto 360px;
 }
 
-/* ===== 可切换皮肤：云蓝 =====
-   通过 html.skin-azure 覆盖 shadcn 变量并叠加少量装饰，不改动任何组件结构与逻辑；
-   关闭皮肤（默认「水墨」）时，页面与改动前完全一致。
-   配色：柔和天蓝主色 + 冷白中性色，暗色模式转为深海军蓝。 */
-.skin-azure {
-  --background: 210 40% 98%;
-  --foreground: 222 34% 16%;
-  --card: 0 0% 100%;
-  --card-foreground: 222 34% 16%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 222 34% 16%;
-  --primary: 214 76% 52%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 210 36% 95%;
-  --secondary-foreground: 222 34% 22%;
-  --muted: 210 32% 95%;
-  --muted-foreground: 215 16% 45%;
-  --accent: 212 62% 94%;
-  --accent-foreground: 214 70% 36%;
-  --destructive: 0 64% 52%;
-  --destructive-foreground: 0 0% 100%;
-  --seal: 214 76% 52%;
-  --seal-foreground: 0 0% 100%;
-  --border: 212 26% 89%;
-  --input: 212 26% 88%;
-  --ring: 214 76% 52%;
-  --radius: 0.75rem;
-  /* 云蓝皮肤用无衬线标题，更接近现代后台的干净气质 */
-  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  scroll-behavior: smooth;
-}
 
-.skin-azure.dark {
-  --background: 222 34% 9%;
-  --foreground: 210 28% 94%;
-  --card: 222 26% 12%;
-  --card-foreground: 210 28% 94%;
-  --popover: 222 26% 12%;
-  --popover-foreground: 210 28% 94%;
-  --primary: 212 88% 64%;
-  --primary-foreground: 222 44% 10%;
-  --secondary: 220 22% 17%;
-  --secondary-foreground: 210 28% 92%;
-  --muted: 220 22% 17%;
-  --muted-foreground: 214 16% 66%;
-  --accent: 218 30% 20%;
-  --accent-foreground: 210 30% 96%;
-  --destructive: 0 70% 60%;
-  --destructive-foreground: 222 34% 9%;
-  --seal: 212 88% 64%;
-  --seal-foreground: 222 44% 10%;
-  --border: 219 20% 22%;
-  --input: 219 20% 22%;
-  --ring: 212 88% 64%;
-}
-
-/* 页面底色：用固定伪元素承载淡蓝光晕。
-   不用 body 的 background-attachment: fixed——那会让整页背景在每次滚动/重绘时重新绘制，
-   叠加卡片毛玻璃后非常吃 GPU；固定定位的伪元素只合成一次。 */
-.skin-azure body {
-  background-color: hsl(var(--background));
-  background-image: none;
-}
-.skin-azure body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  /* 提升为独立合成层：滚动时只移动/复用位图，不重绘大块渐变 */
-  transform: translateZ(0);
-  background-image:
-    radial-gradient(70rem 38rem at 12% -12%, hsl(214 88% 92% / 0.9), transparent 62%),
-    radial-gradient(52rem 32rem at 102% -6%, hsl(198 78% 93% / 0.75), transparent 58%),
-    linear-gradient(180deg, hsl(210 45% 99%) 0%, hsl(210 40% 97%) 100%);
-}
-.skin-azure.dark body {
-  background-color: hsl(var(--background));
-}
-.skin-azure.dark body::before {
-  background-image:
-    radial-gradient(70rem 38rem at 12% -12%, hsl(215 62% 22% / 0.55), transparent 62%),
-    radial-gradient(52rem 32rem at 102% -6%, hsl(200 55% 20% / 0.4), transparent 58%),
-    linear-gradient(180deg, hsl(222 36% 10%) 0%, hsl(222 34% 8%) 100%);
-}
-
-/* 云蓝皮肤改用实色面板：关闭毛玻璃（backdrop-filter 会在滚动/交互时逐帧重新采样背景，
-   是这套皮肤下点击、滚动发涩的主要来源）。同时提高面板不透明度，视觉依旧通透。 */
-.skin-azure .backdrop-blur,
-.skin-azure .backdrop-blur-md,
-.skin-azure .backdrop-blur-xl {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.skin-azure .bg-card\/70 {
-  background-color: hsl(var(--card) / 0.92);
-}
-.skin-azure .bg-popover\/90 {
-  background-color: hsl(var(--popover) / 0.98);
-}
-.skin-azure .bg-background\/55 {
-  background-color: hsl(var(--background) / 0.92);
-}
-
-/* 控制台的水墨背景层只在默认皮肤显示 */
-.skin-azure body > div[aria-hidden="true"] {
+/* ===================================================================
+   皮肤：水墨新版（水墨2 / DawnUI 工作台风格）
+   所有新皮肤样式都限定在 html[data-skin="ink2"] 下；默认「水墨」皮肤
+   完全按上方的原有规则渲染，两套样式互不影响。切换入口见 skin-switcher.tsx。
+   =================================================================== */
+/* 默认皮肤下隐藏新版专属装饰元素 */
+html:not([data-skin="ink2"]) :is(.workspace-brand-mark, .workspace-dock-wrap, .workspace-toolbar-label, .workspace-image-name, .elastic-nav-highlight) {
   display: none;
 }
+/* 大屏模式的轮播画框两种皮肤共用（仅新版带切换动画） */
+.carousel-frame { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; perspective: 1200px; }
 
-/* 顶栏：柔和蓝渐变（原为 stone-900 深色），暗色模式转为深海军蓝 */
-.skin-azure body > header.sticky {
-  background-color: hsl(214 62% 30%);
-  background-image: linear-gradient(100deg, hsl(215 64% 28%) 0%, hsl(213 76% 44%) 100%);
-  box-shadow: 0 1px 0 hsl(214 60% 24% / 0.35), 0 10px 28px -22px hsl(214 70% 30% / 0.9);
+/* DawnUI 图片渐显 */
+html[data-skin="ink2"] .progressive-image { position: relative; display: block; overflow: hidden; }
+html[data-skin="ink2"] .progressive-image > img { display: block; }
+html[data-skin="ink2"] .progressive-image .progressive-placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(12px) brightness(.9);
+  transform: scale(1.08);
+  pointer-events: none;
 }
-.skin-azure.dark body > header.sticky {
-  background-color: hsl(222 32% 13%);
-  background-image: linear-gradient(100deg, hsl(222 36% 12%) 0%, hsl(219 34% 19%) 100%);
-  box-shadow: 0 1px 0 hsl(0 0% 0% / 0.35), 0 10px 28px -22px hsl(0 0% 0% / 0.9);
+html[data-skin="ink2"] .progressive-image > img[data-loaded="false"] { opacity: 0; }
+html[data-skin="ink2"] .progressive-image > img[data-loaded="true"] {
+  animation: dawn-image-reveal .55s cubic-bezier(.4, 0, .2, 1) both;
 }
-
-/* 侧栏：冷白面板（已关闭模糊，提高不透明度维持层次） */
-.skin-azure aside.sticky {
-  background-color: hsl(0 0% 100% / 0.82);
-  border-right-color: hsl(212 30% 90% / 0.9);
-}
-.skin-azure.dark aside.sticky {
-  background-color: hsl(222 26% 12% / 0.78);
-  border-right-color: hsl(219 20% 22% / 0.9);
-}
-
-/* 卡片：更轻的投影（大半径阴影每次重绘都要多算一遍模糊） */
-.skin-azure .bg-card\/70 {
-  box-shadow: 0 1px 2px hsl(214 50% 30% / 0.05), 0 8px 20px -18px hsl(214 55% 35% / 0.3);
-}
-.skin-azure.dark .bg-card\/70 {
-  box-shadow: 0 1px 2px hsl(0 0% 0% / 0.3), 0 10px 24px -20px hsl(0 0% 0% / 0.7);
-}
-
-/* 标题字距：无衬线标题收紧一点，视觉更利落 */
-.skin-azure h1,
-.skin-azure h2 {
-  letter-spacing: -0.015em;
-}
-
-/* 少量平滑滚动动画：页面顶层区块进入视口时淡入上浮（仅支持的浏览器，尊重减少动态偏好） */
-@keyframes azure-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .skin-azure main > div > * {
-      animation: azure-reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 18%;
-    }
-  }
+@keyframes dawn-image-reveal {
+  from { clip-path: circle(0% at 50% 50%); opacity: .65; }
+  to { clip-path: circle(75% at 50% 50%); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skin-azure {
-    scroll-behavior: auto;
+html[data-skin="ink2"] .progressive-image > img[data-loaded="true"] { animation: none; }
+}
+/* 水墨界面的毛玻璃面板 */
+html[data-skin="ink2"] {
+  --surface-glass: var(--card);
+  --surface-glass-edge: var(--border);
+  --surface-glass-shadow: 220 25% 20%;
+}
+html[data-skin="ink2"].dark {
+  --surface-glass-shadow: 0 0% 0%;
+}
+html[data-skin="ink2"] .console-shell [data-slot="card"], html[data-skin="ink2"] .console-shell [class~="bg-card"], html[data-skin="ink2"] .console-shell [class~="bg-card/70"] {
+  background-color: hsl(var(--surface-glass) / .68);
+  border-color: hsl(var(--surface-glass-edge) / .65);
+  box-shadow: 0 1px 1px hsl(0 0% 100% / .24) inset,
+    0 10px 28px -22px hsl(var(--surface-glass-shadow) / .45);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+}
+html[data-skin="ink2"] .console-shell aside.sticky, html[data-skin="ink2"] .console-shell [class~="bg-background/55"] {
+  background-color: hsl(var(--background) / .68);
+  border-color: hsl(var(--surface-glass-edge) / .65);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+html[data-skin="ink2"] .console-shell > header {
+  background: hsl(0 0% 9% / .8);
+  border-bottom: 1px solid hsl(0 0% 100% / .15);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+html[data-skin="ink2"] [data-slot="dialog-content"], html[data-skin="ink2"] [data-slot="dropdown-menu-content"], html[data-skin="ink2"] [data-slot="select-content"] {
+  background-color: hsl(var(--popover) / .88);
+  border-color: hsl(var(--border) / .7);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+@media (prefers-reduced-transparency: reduce) {
+html[data-skin="ink2"] .console-shell [data-slot="card"], html[data-skin="ink2"] .console-shell [class~="bg-card"], html[data-skin="ink2"] .console-shell aside.sticky, html[data-skin="ink2"] [data-slot="dialog-content"], html[data-skin="ink2"] [data-slot="dropdown-menu-content"], html[data-skin="ink2"] [data-slot="select-content"] {
+    background-color: hsl(var(--card));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
+/* DawnUI 交互 */
+html[data-skin="ink2"] .elastic-nav-highlight {
+  position: absolute;
+  pointer-events: none;
+  border-radius: .65rem;
+  background: hsl(var(--seal) / .13);
+  border: 1px solid hsl(var(--seal) / .22);
+  box-shadow: 0 2px 12px hsl(var(--seal) / .1);
+}
+html[data-skin="ink2"] .elastic-nav-highlight[hidden] { display: none; }
+html[data-skin="ink2"] .glass-dock {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .45rem .45rem;
+  border: 1px solid hsl(0 0% 100% / .24);
+  border-radius: 1rem;
+  background: hsl(0 0% 100% / .12);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+html[data-skin="ink2"] .glass-dock a {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2.25rem;
+  border-radius: .65rem;
+  transform: scale(var(--dock-scale, 1));
+  transform-origin: center bottom;
+  transition: transform 220ms cubic-bezier(.22,1.4,.36,1), background-color 180ms;
+}
+html[data-skin="ink2"] .glass-dock a:hover, html[data-skin="ink2"] .glass-dock a[aria-current="page"] { background: hsl(0 0% 100% / .18); }
+html[data-skin="ink2"] .console-shell [data-slot="card"], html[data-skin="ink2"] .console-shell [data-formation-item] { position: relative; }
+html[data-skin="ink2"] .console-shell [data-slot="card"][data-lit]::after, html[data-skin="ink2"] .console-shell [data-formation-item][data-lit]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(240px circle at var(--light-x) var(--light-y), hsl(var(--seal) / .13), transparent 75%);
+}
+html[data-skin="ink2"] .console-shell [data-slot="button"] {
+  translate: var(--mag-x, 0px) var(--mag-y, 0px);
+  transition: translate 260ms cubic-bezier(.22,1.5,.36,1), background-color 180ms, color 180ms;
+}
+html[data-skin="ink2"] .console-shell [data-motion="pending"] { opacity: 0; transform: translateY(18px); }
+html[data-skin="ink2"] .console-shell [data-motion="pending"]:focus-within { opacity: 1; transform: none; }
+html[data-skin="ink2"] .console-shell [data-motion="visible"] {
+  animation: dawn-stagger-in 480ms cubic-bezier(.22,1,.36,1) var(--reveal-delay, 0ms) both;
+}
+@keyframes dawn-stagger-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+html[data-skin="ink2"] .expandable-panel { transform-origin: top left; }
+html[data-skin="ink2"] .expandable-panel.is-expanded {
+  position: fixed;
+  inset: clamp(.75rem, 4vw, 3.5rem);
+  z-index: 91;
+  overflow: auto;
+}
+html[data-skin="ink2"] .expandable-scrim { position: fixed; inset: 0; z-index: 90; background: #10142080; backdrop-filter: blur(6px); }
+html[data-skin="ink2"] .expand-card-trigger { position: absolute; right: .65rem; top: .65rem; z-index: 2; }
+html[data-skin="ink2"] .expandable-panel.is-expanded [data-slot="card"] { min-height: 100%; }
+html[data-skin="ink2"] .expandable-panel [data-slot="card-header"] { padding-right: 3rem; }
+html[data-skin="ink2"] .carousel-light {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  opacity: .3;
+  filter: blur(36px) saturate(130%);
+  pointer-events: none;
+  animation: dawn-light-in 550ms ease-out both;
+}
+html[data-skin="ink2"] .carousel-frame { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; perspective: 1200px; }
+html[data-skin="ink2"] .carousel-frame img { animation: dawn-carousel-next 480ms cubic-bezier(.22,1,.36,1) both; }
+html[data-skin="ink2"] .carousel-frame[data-direction="prev"] img { animation-name: dawn-carousel-prev; }
+@keyframes dawn-carousel-next {
+  from { opacity: 0; scale: .94; rotate: y 14deg; }
+  to { opacity: 1; scale: 1; rotate: y 0deg; }
+}
+@keyframes dawn-carousel-prev {
+  from { opacity: 0; scale: .94; rotate: y -14deg; }
+  to { opacity: 1; scale: 1; rotate: y 0deg; }
+}
+@keyframes dawn-light-in { from { opacity: 0; } to { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) {
+html[data-skin="ink2"] .console-shell [data-motion], html[data-skin="ink2"] .carousel-frame img, html[data-skin="ink2"] .carousel-light { animation: none !important; opacity: 1; transform: none; }
+html[data-skin="ink2"] .console-shell [data-slot="button"] { translate: none; transition: none; }
+html[data-skin="ink2"] .glass-dock a { transform: none !important; transition: none; }
+}
+/* 工作空间 */
+html[data-skin="ink2"] .console-shell > .workspace-topbar {
+  color: hsl(var(--foreground));
+  background: hsl(var(--background) / .83);
+  border-bottom: 1px solid hsl(var(--border) / .75);
+  box-shadow: 0 2px 18px hsl(var(--surface-glass-shadow) / .05);
+}
+html[data-skin="ink2"] .workspace-brand { display: inline-flex; align-items: center; gap: .65rem; }
+html[data-skin="ink2"] .workspace-brand-mark {
+  display: grid; place-items: center; width: 2.4rem; height: 2.4rem;
+  border-radius: .8rem; color: hsl(var(--seal-foreground)); background: hsl(var(--seal));
+  box-shadow: inset 0 0 0 1px hsl(0 0% 100% / .2), 0 3px 10px hsl(var(--seal) / .2);
+}
+html[data-skin="ink2"] .workspace-doc-link {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .55rem;
+  border: 1px solid hsl(var(--border)); border-radius: .55rem;
+  color: hsl(var(--muted-foreground)); font-size: .75rem;
+}
+html[data-skin="ink2"] .workspace-doc-link:hover { color: hsl(var(--foreground)); background: hsl(var(--accent) / .6); }
+html[data-skin="ink2"] .workspace-dock-wrap { display: none; }
+@media (min-width: 1100px) {
+html[data-skin="ink2"] .workspace-dock-wrap { display: block; position: absolute; left: 50%; transform: translateX(-50%); }
+}
+html[data-skin="ink2"] .workspace-topbar .glass-dock {
+  gap: .35rem; padding: .3rem; border-color: hsl(var(--border) / .85);
+  background: hsl(var(--card) / .64);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .28), 0 3px 12px hsl(var(--surface-glass-shadow) / .08);
+}
+html[data-skin="ink2"] .workspace-topbar .glass-dock a {
+  display: flex; align-items: center; justify-content: center; gap: .4rem;
+  width: auto; min-width: 2.25rem; height: 2.4rem; padding: 0 .65rem;
+  color: hsl(var(--muted-foreground)); transform: none;
+}
+html[data-skin="ink2"] .workspace-topbar .glass-dock a svg {
+  transform: scale(var(--dock-scale, 1)); transform-origin: center bottom;
+  transition: transform 220ms cubic-bezier(.22,1.4,.36,1);
+}
+html[data-skin="ink2"] .workspace-topbar .glass-dock a:hover, html[data-skin="ink2"] .workspace-topbar .glass-dock a[aria-current="page"] {
+  color: hsl(var(--seal)); background: hsl(var(--seal) / .1);
+}
+html[data-skin="ink2"] .dock-label { display: none; font-size: .75rem; white-space: nowrap; }
+@media (min-width: 1400px) {
+html[data-skin="ink2"] .dock-label { display: inline; }
+}
+html[data-skin="ink2"] .workspace-layout {
+  display: flex; align-items: flex-start; gap: clamp(1rem, 2vw, 2rem);
+  padding: clamp(.85rem, 1.7vw, 1.75rem);
+}
+html[data-skin="ink2"] .workspace-sidebar {
+  display: none; flex-direction: column; flex-shrink: 0; position: sticky; top: 5.5rem;
+  width: 14.5rem; height: calc(100dvh - 7rem); min-height: 12rem;
+  border: 1px solid hsl(var(--border) / .8); border-radius: 1.2rem;
+  background: hsl(var(--background) / .74); backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: 0 8px 28px -20px hsl(var(--surface-glass-shadow) / .35);
+}
+@media (min-width: 768px) {
+html[data-skin="ink2"] .workspace-sidebar { display: flex; }
+}
+html[data-skin="ink2"] .workspace-sidebar nav a { padding-top: .65rem; padding-bottom: .65rem; }
+html[data-skin="ink2"] .workspace-sidebar > div:first-child { padding: .9rem; }
+html[data-skin="ink2"] .workspace-main { flex: 1; min-width: 0; }
+html[data-skin="ink2"] .workspace-toolbar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem;
+  padding: .75rem 1rem; border: 1px solid hsl(var(--border) / .75); border-radius: 1rem;
+  background: hsl(var(--card) / .68); backdrop-filter: blur(16px);
+}
+html[data-skin="ink2"] .workspace-toolbar-label { display: flex; align-items: center; gap: .55rem; font-size: .9rem; font-weight: 600; }
+html[data-skin="ink2"] .workspace-toolbar-dot { width: .5rem; height: .5rem; border-radius: 50%; background: hsl(var(--seal)); }
+html[data-skin="ink2"] .workspace-batch-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
+  padding: .65rem .8rem; border: 1px solid hsl(var(--border) / .75); border-radius: 1rem;
+  background: hsl(var(--card) / .65); backdrop-filter: blur(16px);
+}
+html[data-skin="ink2"] .workspace-image-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.75rem, 1.4vw, 1.35rem);
+}
+@media (min-width: 640px) {
+html[data-skin="ink2"] .workspace-image-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1100px) {
+html[data-skin="ink2"] .workspace-image-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1700px) {
+html[data-skin="ink2"] .workspace-image-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+html[data-skin="ink2"] .workspace-image-card {
+  box-shadow: 0 6px 20px -15px hsl(var(--surface-glass-shadow) / .4);
+  backdrop-filter: blur(14px);
+}
+html[data-skin="ink2"] .workspace-image-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
+  padding: .55rem; border-top: 1px solid hsl(var(--border) / .8); background: hsl(var(--muted) / .4);
+}
+html[data-skin="ink2"] .workspace-image-meta > * { width: auto !important; min-width: 0; padding-inline: .4rem !important; }
+html[data-skin="ink2"] .workspace-image-meta > .workspace-image-name {
+  width: 100% !important; padding: .1rem .15rem .3rem !important;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; font-weight: 600;
+}
+html[data-skin="ink2"] .console-shell [data-reveal-item][data-lit]::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(240px circle at var(--light-x) var(--light-y), hsl(var(--seal) / .13), transparent 75%);
+}
+html[data-skin="ink2"] .expandable-panel.is-expanded { inset: 0; }
+html[data-skin="ink2"] .carousel-neighbors { position: absolute; inset: 0; perspective: 1100px; pointer-events: none; overflow: hidden; }
+html[data-skin="ink2"] .carousel-neighbor {
+  position: absolute; top: 50%; width: 22vw; height: 48vh; border-radius: 1.2rem;
+  background-position: center; background-size: cover; opacity: .48;
+  box-shadow: 0 12px 50px #0008; border: 1px solid #fff3;
+}
+html[data-skin="ink2"] .carousel-neighbor.previous { left: 1%; transform: translateY(-50%) rotateY(34deg); }
+html[data-skin="ink2"] .carousel-neighbor.next { right: 1%; transform: translateY(-50%) rotateY(-34deg); }
+html[data-skin="ink2"] .carousel-stage { pointer-events: none; }
+html[data-skin="ink2"] .carousel-stage img, html[data-skin="ink2"] .carousel-stage video { pointer-events: auto; }
+html[data-skin="ink2"] .carousel-stage .carousel-frame { width: 76%; }
+@media (max-width: 767px) {
+html[data-skin="ink2"] .carousel-neighbors { display: none; }
+html[data-skin="ink2"] .carousel-stage .carousel-frame { width: 100%; }
+}
+@media (max-width: 767px) {
+html[data-skin="ink2"] .workspace-layout { display: block; }
+html[data-skin="ink2"] .workspace-doc-link { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+html[data-skin="ink2"] .workspace-topbar .glass-dock a svg { transform: none; transition: none; }
+}
+
+/* ===== 双皮肤共存的细节修正（仅水墨新版生效） ===== */
+html[data-skin="ink2"] .workspace-topbar > .workspace-topbar-row { height: 4rem; }
+html[data-skin="ink2"] .workspace-main { padding: 0; }
+html[data-skin="ink2"] .workspace-brand-plain { display: none; }
+html[data-skin="ink2"] .workspace-brand > span:last-child { display: inline; }
+html[data-skin="ink2"] .workspace-image-card { border-radius: 1rem; background-color: hsl(var(--card) / .65); }
+html[data-skin="ink2"] .workspace-image-name { display: block; }
+html[data-skin="ink2"] .side-link,
+html[data-skin="ink2"] .side-link:hover,
+html[data-skin="ink2"] .side-link[aria-current="page"] { background-color: transparent; }
+html[data-skin="ink2"] .side-link[aria-current="page"] { color: hsl(var(--seal)); font-weight: 600; }
+html[data-skin="ink2"] .side-active-bar,
+html[data-skin="ink2"] .side-active-dot { display: none; }
+html[data-skin="ink2"] .workspace-topbar button { color: hsl(var(--foreground) / .82); }
+html[data-skin="ink2"] .workspace-topbar button:hover { background-color: hsl(var(--accent) / .7); color: hsl(var(--foreground)); }
+@media (min-width: 1024px) {
+  html[data-skin="ink2"] .topbar-title { display: none; }
+}
+
+/* ===== 水墨新版：细节对齐修正 ===== */
+/* 图片底部信息条：文件名独占一行，五枚胶囊在下方等宽均分一行，避免大小标签折行造成卡片高低不齐 */
+html[data-skin="ink2"] .workspace-image-meta {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+  align-items: center;
+}
+html[data-skin="ink2"] .workspace-image-meta > * {
+  width: 100% !important;
+  min-width: 0;
+  padding-inline: 0.2rem !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-skin="ink2"] .workspace-image-meta > .workspace-image-name {
+  grid-column: 1 / -1;
+  width: 100% !important;
+  padding: 0.1rem 0.15rem 0.3rem !important;
+}
+/* 侧栏：收紧导航项间距让内容正好放下，滚动时使用细滚动条（与底部存储卡片边距对齐） */
+html[data-skin="ink2"] .workspace-sidebar nav a { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+html[data-skin="ink2"] .workspace-sidebar > div:first-child { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+html[data-skin="ink2"] .workspace-sidebar > div:first-child::-webkit-scrollbar { width: 6px; }
+html[data-skin="ink2"] .workspace-sidebar > div:first-child::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 99px; }
+html[data-skin="ink2"] .workspace-sidebar > div:first-child::-webkit-scrollbar-track { background: transparent; }

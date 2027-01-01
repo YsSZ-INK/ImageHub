@@ -8,6 +8,7 @@ import { X, ChevronLeft, ChevronRight, Download, Link2, Info, Loader2, RotateCcw
 import { Button } from "@/components/ui/button";
 import { formatBytes, formatDate, buildSnippets, preloadRaw } from "@/lib/utils";
 import type { ImageDTO } from "@/server/image.service";
+import { animatePreview } from "@/lib/preview-motion";
 
 // 灯箱：键盘可操作（← → 切换，ESC 关闭），图片带 alt；
 // canRotate 开启后（本人图片）提供左右旋转 90°——纯本地预览角度，不改服务器上的图片
@@ -62,6 +63,19 @@ export function Lightbox({
   const safeIndex = images.length ? Math.min(Math.max(index, 0), images.length - 1) : 0;
   const base = images[safeIndex];
   const img = (base && saved[base.id]) || base;
+  const closingRef = useRef(false);
+  const initialPreview = useRef(false);
+  useEffect(() => {
+    if (!portalReady || !img || initialPreview.current) return;
+    initialPreview.current = true;
+    void animatePreview(img, boxRef.current, false);
+  }, [portalReady, img]);
+  const closePreview = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    if (!img) { onClose(); return; }
+    void animatePreview(img, boxRef.current, true).then(onClose);
+  }, [img, onClose]);
   const spin = img ? (((localRot[img.id] ?? 0) % 360) + 360) % 360 : 0;
   // 旋转 90°/270° 时的等比缩小系数：先按窗口算出正常适配比例，再按转过后的外接矩形收一次
   let fitScale = 1;
@@ -167,7 +181,7 @@ export function Lightbox({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closePreview();
       else if (e.key === "ArrowLeft") prev();
       else if (e.key === "ArrowRight") next();
       else if (e.key.toLowerCase() === "i") setShowInfo((v) => !v);
@@ -178,7 +192,7 @@ export function Lightbox({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [onClose, prev, next]);
+  }, [closePreview, prev, next]);
 
   useEffect(() => {
     setPortalReady(true);
@@ -343,7 +357,7 @@ export function Lightbox({
           <Button
             variant="ghost"
             size="icon"
-            onClick={onClose}
+            onClick={closePreview}
             aria-label="关闭"
             className="h-8 w-8 rounded-full text-white hover:bg-white/10"
           >

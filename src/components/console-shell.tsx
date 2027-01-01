@@ -5,6 +5,7 @@ import { ConsoleTopBar, type NavGroup } from "@/components/console-topbar";
 import { SideNav } from "@/components/side-nav";
 import { StorageCards } from "@/components/storage-cards";
 import { InkBackdrop } from "@/components/ink-theme";
+import { ConsoleMotion } from "@/components/console-motion";
 
 // icon 为字符串名，由 SideNav 客户端组件映射（图标组件不能跨 RSC 边界传递）
 const MY_GROUPS: NavGroup[] = [
@@ -51,12 +52,13 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
   const flatItems = navGroups.flatMap((g) => g.items);
 
   return (
-    <>
+    <div className="console-shell">
+      <ConsoleMotion />
       <InkBackdrop />
       <ConsoleTopBar siteName={settings.siteName} user={{ name: user.name, role: user.role, avatarUrl: user.avatarUrl }} navGroups={navGroups} />
-      <div className="flex">
-        {/* 桌面侧栏：通栏贴边，分组导航 + 底部容量 */}
-        <aside className="sticky top-12 hidden h-[calc(100vh-3rem)] w-52 shrink-0 flex-col border-r border-foreground/10 bg-background/55 backdrop-blur-md md:flex">
+      <div className="workspace-layout flex">
+        {/* 桌面侧栏：通栏贴边，分组导航 + 底部容量（水墨新版下为悬浮毛玻璃侧栏，见 globals.css） */}
+        <aside className="workspace-sidebar sticky top-12 hidden h-[calc(100vh-3rem)] w-52 shrink-0 flex-col border-r border-foreground/10 bg-background/55 backdrop-blur-md md:flex">
           <div className="flex-1 space-y-4 overflow-y-auto p-3">
             {navGroups.map((group) => (
               <div key={group.label}>
@@ -72,16 +74,16 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
             <StorageCards isAdmin={isSuper(user.role)} />
           </div>
         </aside>
-        <main className="min-w-0 flex-1 p-4 md:p-6">
+        <main className="workspace-main min-w-0 flex-1 p-4 md:p-6">
           <div className="mx-auto max-w-7xl xl:max-w-screen-2xl">
             {/* 小屏导航：横向滚动条（桌面端显示侧栏） */}
             <div className="mb-4 rounded-xl border border-foreground/10 bg-background/55 p-2 backdrop-blur-md md:hidden">
               <SideNav items={flatItems} horizontal />
             </div>
-            {children}
+            <div className="workspace-page">{children}</div>
           </div>
         </main>
       </div>
-    </>
+    </div>
   );
 }

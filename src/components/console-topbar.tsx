@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AvatarFallbackIcon } from "@/components/avatar";
 import { NotificationBell } from "@/components/notification-bell";
+import { GlassDock } from "@/components/side-nav";
 
 export type NavGroup = {
   label: string;
@@ -28,7 +29,8 @@ type Props = {
   navGroups: NavGroup[];
 };
 
-/** 深色顶栏：左站名 / 中当前页标题 / 右用户菜单（标题由路径在 navGroups 中匹配） */
+/** 深色顶栏：左站名 / 中当前页标题 / 右用户菜单（标题由路径在 navGroups 中匹配）。
+ *  水墨新版皮肤下切换为浅色毛玻璃顶栏 + 居中玻璃 Dock（全部由 globals.css 按 data-skin 控制）。 */
 export function ConsoleTopBar({ siteName, user, navGroups }: Props) {
   const pathname = usePathname();
 
@@ -47,11 +49,12 @@ export function ConsoleTopBar({ siteName, user, navGroups }: Props) {
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-stone-900 text-stone-50">
-      <div className="flex h-12 items-center justify-between px-4 md:px-6">
+    <header className="workspace-topbar sticky top-0 z-40 bg-stone-900 text-stone-50">
+      <div className="workspace-topbar-row flex h-12 items-center justify-between px-4 md:px-6">
         <div className="flex items-center gap-2">
-          <Link href="/gallery" className="flex items-center gap-2 font-bold">
-            <Images className="h-5 w-5" />
+          <Link href="/gallery" className="workspace-brand flex items-center gap-2 font-bold">
+            <span className="workspace-brand-mark"><Images className="size-5" /></span>
+            <Images className="workspace-brand-plain h-5 w-5" />
             <span className="hidden font-display text-base tracking-wide sm:inline">{siteName}</span>
           </Link>
           {/* 文档入口：默认指向项目文档站 */}
@@ -59,16 +62,19 @@ export function ConsoleTopBar({ siteName, user, navGroups }: Props) {
             href="https://imghub.inskl.com"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1 rounded-md border border-stone-700 px-2 py-1 text-xs text-stone-300 transition-colors hover:border-stone-500 hover:text-stone-50"
+            className="workspace-doc-link flex items-center gap-1 rounded-md border border-stone-700 px-2 py-1 text-xs text-stone-300 transition-colors hover:border-stone-500 hover:text-stone-50"
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">文档</span>
           </a>
         </div>
-        <span className="absolute left-1/2 hidden -translate-x-1/2 text-sm font-medium tracking-wide sm:inline">
+        <span className="topbar-title absolute left-1/2 hidden -translate-x-1/2 text-sm font-medium tracking-wide sm:inline">
           {title}
         </span>
-        <div className="flex items-center gap-1">
+        <div className="workspace-dock-wrap">
+          <GlassDock items={flat.filter((i) => ["/gallery", "/images", "/albums", "/feed", "/settings"].includes(i.href))} />
+        </div>
+        <div className="topbar-actions flex items-center gap-1">
           <SkinSwitcher />
           <ThemeToggle />
           {/* 通知铃铛：贴在头像左侧，未读数红点实时显示 */}

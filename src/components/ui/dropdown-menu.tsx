@@ -16,6 +16,7 @@ const DropdownMenuContent = React.forwardRef<
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
+      data-slot="dropdown-menu-content"
       sideOffset={sideOffset}
       className={cn(
         "anim-zoom-in z-50 min-w-[8rem] overflow-hidden rounded-lg border border-border/80 bg-popover/90 p-1 text-popover-foreground shadow-lg shadow-black/10 backdrop-blur-xl",

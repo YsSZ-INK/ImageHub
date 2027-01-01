@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ImageDTO } from "@/server/image.service";
+import { IMAGE_PAGE_SIZE } from "@/lib/image-pagination";
 
 // 游标分页 hook：pageCursors[i] = 请求第 i+1 页所需的 cursor（首页为 null）。
 // loadPage 上一页/下一页/刷新；gotoPage 支持跳转任意页——
@@ -22,11 +23,13 @@ export function useCursorPager(
   const [loading, setLoading] = useState(!opts?.initialItems);
   // 序列化为稳定依赖，避免调用方传入对象字面量导致每次渲染重建回调
   const key = JSON.stringify(params);
+  const pageSize = opts?.take ?? IMAGE_PAGE_SIZE;
 
   function buildQuery(cursors: (string | null)[], target: number) {
     const sp = new URLSearchParams();
     const parsed: Record<string, string> = JSON.parse(key);
     for (const [k, v] of Object.entries(parsed)) if (v) sp.set(k, v);
+    sp.set("take", String(pageSize));
     const c = cursors[target - 1];
     if (c) sp.set("cursor", c);
     return sp;
@@ -64,7 +67,7 @@ export function useCursorPager(
         setLoading(false);
       }
     },
-    [key, pageCursors]
+    [key, pageCursors, pageSize]
   );
 
   // 跳页：目标页已有缓存游标时直达，否则从最远已知位置逐页前进
@@ -113,7 +116,7 @@ export function useCursorPager(
         setLoading(false);
       }
     },
-    [key, pageCursors, page]
+    [key, pageCursors, page, pageSize]
   );
 
   // 无服务端首屏数据时，挂载后加载第一页
@@ -135,6 +138,6 @@ export function useCursorPager(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const totalPages = total == null ? null : Math.max(1, Math.ceil(total / (opts?.take ?? 24)));
+  const totalPages = total == null ? null : Math.max(1, Math.ceil(total / pageSize));
   return { items, page, hasNext, loading, total, totalPages, loadPage, gotoPage };
 }

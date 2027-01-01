@@ -17,6 +17,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Overlay className="anim-fade-in fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
     <DialogPrimitive.Content
       ref={ref}
+      data-slot="dialog-content"
       className={cn(
         "anim-zoom-in-centered fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border/80 bg-background/85 p-6 shadow-2xl shadow-black/20 backdrop-blur-xl max-h-[85vh] overflow-y-auto",
         className
