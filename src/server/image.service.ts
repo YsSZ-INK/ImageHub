@@ -3,6 +3,7 @@ import { AppError } from "@/lib/api";
 import { isAdminRole, isSuper } from "@/lib/roles";
 import { cachedJson, invalidateJson } from "@/lib/cache";
 import { logActivity } from "@/server/audit.service";
+import { createNotification } from "@/server/notification.service";
 import { notifyAdmins } from "@/lib/mailer";
 import { hasAccessTo } from "@/server/access.service";
 import { getStorageFor, type UploadPurpose } from "@/lib/storage";
@@ -38,6 +39,8 @@ export type ImageDTO = {
   version: number;
   thumbUrl: string;
   rawUrl: string;
+  // 归属：前端据此判断「能否删除」（本人 / 超级管理员）
+  ownerId: string;
   ownerName?: string;
 };
 
@@ -63,6 +66,7 @@ export function toDTO(img: Image & { user?: { name: string } }): ImageDTO {
     version: v,
     thumbUrl: `/api/images/${img.id}/thumb?v=${v}`,
     rawUrl: `/api/images/${img.id}/raw?v=${v}`,
+    ownerId: img.userId,
     ownerName: img.user?.name,
   };
 }
@@ -161,6 +165,16 @@ export async function approveImage(id: string, viewer: Viewer): Promise<ImageDTO
   if (img.status === "PUBLISHED") return toDTO(img);
   const updated = await prisma.image.update({ where: { id }, data: { status: "PUBLISHED" } });
   await invalidateImageView(id);
+  // 站内通知：管理员替别人过的审，告诉作者图片已进画廊
+  if (viewer.id !== img.userId) {
+    void createNotification({
+      userId: img.userId,
+      type: "image_approved",
+      title: "图片已通过审核",
+      body: `「${img.filename}」已通过审核，可以进公共画廊了`,
+      link: "/images",
+    });
+  }
   return toDTO(updated);
 }
 
@@ -321,7 +335,7 @@ export async function listPostUploaders(): Promise<{ name: string; count: number
 
 export type ListParams = {
   viewer: Viewer;
-  scope: "gallery" | "mine" | "trash" | "album" | "user" | "admin";
+  scope: "gallery" | "mine" | "trash" | "album" | "user" | "admin" | "daily";
   albumId?: string;
   username?: string;
   sort?: "newest" | "oldest" | "largest";
@@ -335,6 +349,8 @@ export type ListParams = {
   owner?: string;
   from?: Date;
   to?: Date;
+  // 按年分类：只取该年份（整年区间），与 from/to 互斥使用
+  year?: number;
   // 日常记录（虚拟相册）：仅统计图文动态关联的图片
   posted?: boolean;
   // 是否返回匹配总数（用于显示「共 N 页」）；画廊不显示页数，可省掉一次 COUNT 全表扫描
@@ -427,6 +443,19 @@ export async function listImages(p: ListParams): Promise<{ items: ImageDTO[]; ne
         where.status = "PUBLISHED";
       }
       break;
+    case "daily":
+      // 日常记录（虚拟相册）：所有登录用户都能进，只是可见范围按角色收窄——
+      // 超级管理员看全员照片；管理员同样看全员，但只看公开已过审的；
+      // 普通用户只看自己发布的动态照片
+      where.deletedAt = null;
+      where.postId = { not: null };
+      if (!isAdminRole(p.viewer.role)) {
+        where.userId = p.viewer.id;
+      } else if (!isSuper(p.viewer.role)) {
+        where.visibility = "PUBLIC";
+        where.status = "PUBLISHED";
+      }
+      break;
   }
 
   // 排序追加 id 决胜：createdAt 相同的记录（批量上传/同步收录常见）顺序必须稳定，
@@ -439,7 +468,10 @@ export async function listImages(p: ListParams): Promise<{ items: ImageDTO[]; ne
   // 日常记录筛选：按上传者用户名 + 上传时间范围（可组合、可单独使用；用户名不存在时结果为空）
   if (p.owner) where.user = { name: p.owner };
   if (p.posted) where.postId = { not: null };
-  if (p.from || p.to) {
+  // 时间筛选：year 为整年区间（我的图片 / 相册的「按年分类」），否则用 from/to 精确区间
+  if (p.year) {
+    where.createdAt = { gte: new Date(p.year, 0, 1), lt: new Date(p.year + 1, 0, 1) };
+  } else if (p.from || p.to) {
     where.createdAt = {
       ...(p.from ? { gte: p.from } : {}),
       ...(p.to ? { lte: p.to } : {}),
@@ -467,9 +499,50 @@ export async function listImages(p: ListParams): Promise<{ items: ImageDTO[]; ne
   return { items, nextCursor: hasMore ? rows[take - 1].id : null, total };
 }
 
-// 「我的图片」跨页全选：返回当前筛选（存储位置 / 画廊进出 / 相册归属）下全部未删除图片的 id
-export async function listMyImageIds(viewer: Viewer, storage?: string, gallery?: "in" | "out", albumId?: string) {
+// 「按年分类」下拉的年份列表：按当前范围取最早/最晚照片的年份，降序返回（不需要额外计数）。
+// 用 min/max 聚合而非全表扫描，几十万行也只走一次索引
+export async function listImageYears(p: {
+  viewer: Viewer;
+  scope: "mine" | "album";
+  albumId?: string;
+  storage?: string;
+  gallery?: "in" | "out";
+}): Promise<number[]> {
+  const where: Record<string, unknown> = { deletedAt: null, postId: null };
+  if (p.scope === "mine") {
+    where.userId = p.viewer.id;
+    applyMineFilters(where, p.gallery, p.albumId);
+  } else {
+    if (!p.albumId) throw new AppError("缺少相册参数", 400);
+    const album = await prisma.album.findUnique({ where: { id: p.albumId } });
+    if (!album) throw new AppError("相册不存在", 404);
+    const isOwner = album.userId === p.viewer.id || isSuper(p.viewer.role);
+    if (!isOwner && album.visibility !== "PUBLIC") throw new AppError("无权访问该相册", 403);
+    where.albumId = p.albumId;
+  }
+  if (p.storage) {
+    if (!/^(local|r2(:\d+)?|r2b)$/.test(p.storage)) throw new AppError("无效的存储位置", 400);
+    where.storage = p.storage;
+  }
+  const agg = await prisma.image.aggregate({ where, _min: { createdAt: true }, _max: { createdAt: true } });
+  const min = agg._min.createdAt;
+  const max = agg._max.createdAt;
+  if (!min || !max) return [];
+  const years: number[] = [];
+  for (let y = max.getFullYear(); y >= min.getFullYear(); y--) years.push(y);
+  return years;
+}
+
+// 「我的图片」跨页全选：返回当前筛选（存储位置 / 画廊进出 / 相册归属 / 年份）下全部未删除图片的 id
+export async function listMyImageIds(
+  viewer: Viewer,
+  storage?: string,
+  gallery?: "in" | "out",
+  albumId?: string,
+  year?: number
+) {
   const where: Record<string, unknown> = { userId: viewer.id, deletedAt: null, postId: null };
+  if (year) where.createdAt = { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) };
   if (storage) {
     if (!/^(local|r2(:\d+)?|r2b)$/.test(storage)) throw new AppError("无效的存储位置", 400);
     where.storage = storage;
@@ -613,18 +686,56 @@ export async function clearAlbumCovers(imageIds: string[], excludeAlbumId?: stri
   });
 }
 
-// 彻底删除：同时删除存储对象（按记录的实际存放位置）；配额为实时聚合，无需扣减
-export async function purgeImage(id: string, viewer: Viewer) {
-  const img = await assertOwnership(id, viewer);
+// 彻底删除一条图片记录（内部实现，权限校验由调用方负责）：
+// 清相册封面引用 → 删库记录 → 失效直链缓存 → 清本机派生缓存 → 删空动态 → 删存储对象。
+// actor 为执行人：不是图片主人时给主人发一条「照片被管理员删除」的站内通知
+export async function purgeImageRecord(img: Image, actor?: { id: string }) {
   const storage = await getStorageFor(img.storage);
-  await clearAlbumCovers([id]);
-  await prisma.image.delete({ where: { id } });
-  await invalidateImageView(id);
+  // 被管理员删掉的照片：先记通知（通知是旁路，失败不影响删除）
+  if (actor && actor.id !== img.userId) {
+    const admin = await prisma.user.findUnique({ where: { id: actor.id }, select: { name: true } });
+    void createNotification({
+      userId: img.userId,
+      type: "image_deleted",
+      title: "照片被管理员删除",
+      body: `你的照片「${img.filename}」被 ${admin?.name ?? "管理员"} 删除`,
+      link: "/images",
+    });
+  }
+  await clearAlbumCovers([img.id]);
+  await prisma.image.delete({ where: { id: img.id } });
+  await invalidateImageView(img.id);
+  // 本机缩略图/原图磁盘缓存一并清理，彻底删除后本地不留残留文件
+  purgeDerivedCaches(img);
+  // 原本属于某条图文动态：删完若该动态既无照片也无文字，连动态一起删除（评论随动态级联清掉），
+  // 否则 feed 里会留一张只有作者和时间的空卡片
+  if (img.postId) {
+    const post = await prisma.post.findUnique({
+      where: { id: img.postId },
+      select: { caption: true, _count: { select: { images: true } } },
+    });
+    if (post && post._count.images === 0 && !post.caption.trim()) {
+      await prisma.post.delete({ where: { id: img.postId } });
+    }
+  }
   // 存储对象删除失败不阻塞记录删除，但要留日志：残留对象可在「站点设置 → 桶内多余文件核对」中清理
   // 视频等没有缩略图对象的记录 thumbKey 为空，不能拿空键去调用删除
   const keys = img.thumbKey ? [img.storageKey, img.thumbKey] : [img.storageKey];
   const removed = await Promise.allSettled(keys.map((k) => storage.delete(k)));
   for (const r of removed) if (r.status === "rejected") console.error("[storage] 删除存储对象失败:", r.reason);
+}
+
+// 彻底删除自己的图片（本人或超级管理员）：删库记录 + 删存储对象，配额为实时聚合无需扣减
+export async function purgeImage(id: string, viewer: Viewer) {
+  const img = await assertOwnership(id, viewer);
+  await purgeImageRecord(img, { id: viewer.id });
+}
+
+// 管理后台的彻底删除（不限归属，调用方已校验管理员身份）；actor 用于给图片主人发通知
+export async function adminPurgeImage(id: string, actor?: { id: string }) {
+  const img = await prisma.image.findUnique({ where: { id } });
+  if (!img) throw new AppError("图片不存在", 404);
+  await purgeImageRecord(img, actor);
 }
 
 // 清理超过 30 天的回收站（懒执行）

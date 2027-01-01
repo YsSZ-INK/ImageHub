@@ -27,7 +27,7 @@ export function AlbumsClient({ isAdmin }: { isAdmin?: boolean }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Album | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // 日常记录（虚拟相册，仅管理员可见）：总数与封面取自图文动态关联的图片列表
+  // 日常记录（虚拟相册）：总数与封面取自图文动态关联的照片列表（服务端按当前用户角色限定可见范围）
   const [daily, setDaily] = useState<{ total: number; coverUrl: string | null } | null>(null);
 
   const load = useCallback(async () => {
@@ -46,8 +46,7 @@ export function AlbumsClient({ isAdmin }: { isAdmin?: boolean }) {
   }, [load]);
 
   useEffect(() => {
-    if (!isAdmin) return;
-    fetch(`/api/images?scope=admin&posted=1&take=1`)
+    fetch(`/api/images?scope=daily&take=1`)
       .then((r) => r.json())
       .then((json) => {
         if (json.ok) {
@@ -56,7 +55,7 @@ export function AlbumsClient({ isAdmin }: { isAdmin?: boolean }) {
         }
       })
       .catch(() => {});
-  }, [isAdmin]);
+  }, []);
 
   async function remove(a: Album) {
     if (!confirm(`删除相册「${a.name}」？相册内图片不会被删除。`)) return;
@@ -92,8 +91,8 @@ export function AlbumsClient({ isAdmin }: { isAdmin?: boolean }) {
 
       {/* 网格统一渲染：日常记录卡片与普通相册同格，避免只剩日常记录时布局跳变 */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        {/* 日常记录：与普通相册同尺寸的固定卡片（仅管理员可见） */}
-        {isAdmin && <DailyCard daily={daily} />}
+        {/* 日常记录：与普通相册同尺寸的固定卡片（所有登录用户可见） */}
+        <DailyCard daily={daily} isAdmin={isAdmin} />
         {albums.map((a) => (
             <div
               key={a.id}
@@ -157,8 +156,8 @@ export function AlbumsClient({ isAdmin }: { isAdmin?: boolean }) {
   );
 }
 
-// 日常记录（虚拟相册）卡片：与普通相册同尺寸，固定在网格首位（仅管理员可见）
-function DailyCard({ daily }: { daily: { total: number; coverUrl: string | null } | null }) {
+// 日常记录（虚拟相册）卡片：与普通相册同尺寸，固定在网格首位（所有登录用户可见，范围按角色收窄）
+function DailyCard({ daily, isAdmin }: { daily: { total: number; coverUrl: string | null } | null; isAdmin?: boolean }) {
   return (
     <Link
       href="/albums/daily"
@@ -187,7 +186,9 @@ function DailyCard({ daily }: { daily: { total: number; coverUrl: string | null 
           <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-primary">自动汇总</span>
         </div>
         <p className="line-clamp-2 min-h-[2rem] text-xs text-muted-foreground">
-          图文动态发布的照片自动汇入这里，每张照片带用户标记，仅管理员可见
+          {isAdmin
+            ? "所有用户图文动态发布的照片自动汇入这里，每张照片带用户标记"
+            : "你在图文动态里发布的照片自动汇入这里，只有你自己看得到"}
         </p>
       </div>
     </Link>

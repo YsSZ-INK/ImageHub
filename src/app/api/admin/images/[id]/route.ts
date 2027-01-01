@@ -31,7 +31,7 @@ export const DELETE = handle(async (req: Request, { params }: { params: Promise<
   assertSameOrigin(req);
   const viewer = await requireApiAdmin();
   const { id } = await params;
-  await adminPurgeImage(id);
+  await adminPurgeImage(id, viewer);
   await logActivity(viewer.id, "admin_review", "彻底删除了一张图片");
   return ok({ message: "图片已彻底删除" });
 });

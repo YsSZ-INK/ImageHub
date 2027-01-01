@@ -1,8 +1,8 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/api";
-import { getStorageFor } from "@/lib/storage";
-import { invalidateImageView, clearAlbumCovers, purgeDerivedCaches } from "@/server/image.service";
+import { invalidateImageView } from "@/server/image.service";
+import { createNotification } from "@/server/notification.service";
 import { markerLabel, slotDisplayName } from "@/lib/markers";
 import { getSettings } from "@/lib/settings";
 import { deleteAccount } from "@/server/user.service";
@@ -125,6 +125,24 @@ export async function adminUpdateUser(
         ? `解封了用户「${user.name}」`
         : `更新了用户「${user.name}」的资料`;
   await logActivity(adminId, "admin_user", verb);
+  // 站内通知：封禁/解封、配额调整都要让对方知道（系统消息，无需跳转）
+  if (patch.status === "BANNED" || (patch.status === "ACTIVE" && user.status === "BANNED")) {
+    void createNotification({
+      userId: id,
+      type: "account",
+      title: patch.status === "BANNED" ? "账号已被封禁" : "账号已解封",
+      body: patch.status === "BANNED" ? "你的账号已被管理员封禁，如有疑问请联系站长" : "你的账号已恢复正常使用",
+    });
+  }
+  if (patch.storageQuotaGB !== undefined) {
+    void createNotification({
+      userId: id,
+      type: "quota",
+      title: "存储配额已调整",
+      body: `你的存储配额已调整为 ${patch.storageQuotaGB} GB`,
+      link: "/settings",
+    });
+  }
   return updated;
 }
 
@@ -180,34 +198,8 @@ export async function adminTakedownImage(id: string) {
   return updated;
 }
 
-export async function adminPurgeImage(id: string) {
-  const img = await prisma.image.findUnique({ where: { id } });
-  if (!img) throw new AppError("图片不存在", 404);
-  // 按记录的实际存放位置删除（local / r2:<n>）；配额为实时聚合，无需扣减
-  const storage = await getStorageFor(img.storage);
-  // 相册封面是无外键的普通字段，先清掉引用，避免相册封面指向已删除的图
-  await clearAlbumCovers([id]);
-  await prisma.image.delete({ where: { id } });
-  await invalidateImageView(id);
-  // 本机缩略图/原图磁盘缓存一并清理，彻底删除后本地不留残留文件
-  purgeDerivedCaches(img);
-  // 原本属于某条图文动态：删完若该动态既无照片也无文字，连动态一起删除（评论随动态级联清掉），
-  // 否则 feed 里会留一张只有作者和时间的空卡片
-  if (img.postId) {
-    const post = await prisma.post.findUnique({
-      where: { id: img.postId },
-      select: { caption: true, _count: { select: { images: true } } },
-    });
-    if (post && post._count.images === 0 && !post.caption.trim()) {
-      await prisma.post.delete({ where: { id: img.postId } });
-    }
-  }
-  // 存储对象删除失败不阻塞记录删除，但要留日志：残留对象可在「站点设置 → 桶内多余文件核对」中清理
-  // 缩略图不入对象存储，thumbKey 多为空串，不能拿空键去调用删除（否则会试图删掉存储根目录）
-  const keys = img.thumbKey ? [img.storageKey, img.thumbKey] : [img.storageKey];
-  const removed = await Promise.allSettled(keys.map((k) => storage.delete(k)));
-  for (const r of removed) if (r.status === "rejected") console.error("[storage] 删除存储对象失败:", r.reason);
-}
+// 彻底删除统一走 image.service.purgeImageRecord（管理后台不限归属）
+export { adminPurgeImage } from "@/server/image.service";
 
 // 统计面板：核心计数 + 7 天趋势 + 存储分布 + 上传 Top5 + 最近注册
 export async function adminStats() {

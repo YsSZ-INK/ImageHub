@@ -13,16 +13,22 @@ import { Pager } from "@/components/pager";
 import { useCursorPager } from "@/lib/use-cursor-pager";
 import { shortDate, videoCoverSrc } from "@/lib/utils";
 
-// 日常记录（虚拟相册，仅管理员可见）：自动汇总所有图文动态发布的照片，每张照片带「@上传者 · 时间」标记。
-// 照片随发布移出原相册、统一归入这里；支持按上传者用户名 + 上传时间范围筛选，可组合、可单独使用。
-export function DailyAlbumClient({ uploaders }: { uploaders: { name: string; count: number }[] }) {
-  // 筛选条件：上传者用户名 + 起止日期；变更后 useCursorPager 自动回第一页
+// 日常记录（虚拟相册，所有登录用户可进）：自动汇总图文动态发布的照片，每张照片带「@用户 · 时间」标记。
+// 可见范围按角色收窄：超级管理员看全员；管理员看全员（仅公开已过审）；普通用户只看自己的。
+// 删除规则：超级管理员可删任何人的；管理员和普通用户只能删自己的（服务端按归属校验）。
+export function DailyAlbumClient({
+  uploaders,
+  me,
+}: {
+  uploaders: { name: string; count: number }[];
+  me: { id: string; name: string; isAdmin: boolean; isSuper: boolean };
+}) {
+  // 筛选条件：用户 + 起止日期；变更后 useCursorPager 自动回第一页
   const [owner, setOwner] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const { items, page, hasNext, totalPages, loading, loadPage, gotoPage, total } = useCursorPager({
-    scope: "admin",
-    posted: "1",
+    scope: "daily",
     ...(owner ? { owner } : {}),
     ...(from ? { from: new Date(`${from}T00:00:00`).toISOString() } : {}),
     ...(to ? { to: new Date(`${to}T23:59:59.999`).toISOString() } : {}),
@@ -37,13 +43,14 @@ export function DailyAlbumClient({ uploaders }: { uploaders: { name: string; cou
   }, [items, previewEdge]);
   const hasFilter = owner || from || to;
 
-  // 违规图片处置：管理员可彻底删除（不可恢复），删完就地刷新当前页
+  // 违规照片处置：彻底删除（不可恢复），删完就地刷新当前页。
+  // 权限：本人或超级管理员，其他人不显示删除按钮（服务端也会再校验一次归属）
   const [removing, setRemoving] = useState<string | null>(null);
   async function removeImage(img: { id: string; filename: string }) {
     if (!confirm(`确定彻底删除「${img.filename}」？\n删除后文件与记录都会移除，不可恢复。`)) return;
     setRemoving(img.id);
     try {
-      const res = await fetch(`/api/admin/images/${img.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/images/${img.id}/purge`, { method: "DELETE" });
       const json = await res.json().catch(() => null);
       if (json?.ok) {
         toast.success("已删除");
@@ -112,7 +119,9 @@ export function DailyAlbumClient({ uploaders }: { uploaders: { name: string; cou
           </Button>
           <h1 className="text-xl font-bold">日常记录</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            自动汇总所有图文动态发布的照片，每张照片都带用户标记
+            {me.isAdmin
+              ? "汇总所有用户图文动态发布的照片，每张照片都带用户标记"
+              : "你在图文动态里发布的照片都会汇总到这里"}
             {total != null ? ` · 共 ${total} 张` : ""}
           </p>
         </div>
@@ -125,17 +134,19 @@ export function DailyAlbumClient({ uploaders }: { uploaders: { name: string; cou
         </div>
       </div>
 
-      {/* 筛选栏：上传者下拉（仅管理员）+ 时间范围（可直接键入，也可点日历选择），可组合也可单独使用 */}
+      {/* 筛选栏：用户下拉（仅管理员，普通用户只看得到自己的照片）+ 时间范围（可键入，也可点开日历选择） */}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Search className="h-4 w-4 text-muted-foreground" />
-        <Select value={owner} onChange={(e) => setOwner(e.target.value)} className="h-9 w-48 text-sm" title="按用户筛选">
-          <option value="">全部用户</option>
-          {uploaders.map((u) => (
-            <option key={u.name} value={u.name}>
-              {u.name}（{u.count}）
-            </option>
-          ))}
-        </Select>
+        {me.isAdmin && (
+          <Select value={owner} onChange={(e) => setOwner(e.target.value)} className="h-9 w-48 text-sm" title="按用户筛选">
+            <option value="">全部用户</option>
+            {uploaders.map((u) => (
+              <option key={u.name} value={u.name}>
+                {u.name}（{u.count}）
+              </option>
+            ))}
+          </Select>
+        )}
         <DateField value={from} onChange={setFrom} className="h-9" showPicker />
         <span className="text-sm text-muted-foreground">至</span>
         <DateField value={to} onChange={setTo} className="h-9" showPicker />
@@ -149,7 +160,13 @@ export function DailyAlbumClient({ uploaders }: { uploaders: { name: string; cou
       {items.length === 0 && !loading ? (
         <EmptyState
           title={hasFilter ? "没有符合条件的照片" : "还没有照片"}
-          description={hasFilter ? "换个筛选条件试试" : "等大家在图文动态里发布照片后自动出现在这里"}
+          description={
+            hasFilter
+              ? "换个筛选条件试试"
+              : me.isAdmin
+                ? "等大家在图文动态里发布照片后自动出现在这里"
+                : "去图文动态发布照片后就会出现在这里"
+          }
         />
       ) : (
         <>
@@ -198,24 +215,26 @@ export function DailyAlbumClient({ uploaders }: { uploaders: { name: string; cou
                       <ZoomIn className="h-5 w-5" />
                     )}
                   </button>
-                  {/* 删除：违规图片处置，彻底删除后不可恢复；桌面端悬浮出现，触屏常驻 */}
-                  <button
-                    type="button"
-                    aria-label="删除这张照片"
-                    title="彻底删除（不可恢复）"
-                    disabled={removing === img.id}
-                    className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-600 disabled:opacity-60 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void removeImage(img);
-                    }}
-                  >
-                    {removing === img.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                  </button>
+                  {/* 删除：仅本人与超级管理员可删（管理员删不了别人的），彻底删除不可恢复；桌面端悬浮出现，触屏常驻 */}
+                  {(me.isSuper || img.ownerId === me.id) && (
+                    <button
+                      type="button"
+                      aria-label="删除这张照片"
+                      title="彻底删除（不可恢复）"
+                      disabled={removing === img.id}
+                      className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-600 disabled:opacity-60 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void removeImage(img);
+                      }}
+                    >
+                      {removing === img.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  )}
                 </div>
                 {/* 上传者标签：常驻显示（谁上传的 + 时间），字体加大便于阅读 */}
                 <div className="border-t bg-muted/50 px-2 py-1.5">
