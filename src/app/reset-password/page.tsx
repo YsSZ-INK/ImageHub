@@ -49,6 +49,7 @@ function ResetForm() {
             <Label htmlFor="password">新密码</Label>
             <PasswordInput
               id="password"
+              autoComplete="new-password"
               required
               disabled={!token}
               value={password}

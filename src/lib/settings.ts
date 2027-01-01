@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { encryptSecret, decryptSecret } from "@/lib/secret-box";
 import type { SlotType } from "@/lib/markers";
+import type { SkinId } from "@/lib/skin";
 
 // 单个 S3 兼容存储桶连接配置（槽位列表存于 settings.r2Slots，JSON 数组）
 // type 决定表单与端点推导：r2（Account ID）/ oss（Region 推导）/ cos（Region 推导）/ s3（自定义端点）
@@ -33,6 +34,8 @@ export type SiteSettings = {
   siteName: string;
   allowRegister: boolean;
   maxUploadMB: number;
+  // 站点默认皮肤：未单独选择过主题的访客使用（ink 水墨 | ink2 水墨新版 | glass 液态玻璃）
+  defaultSkin: SkinId;
   // 存储驱动：local 本地磁盘 | r2 Cloudflare R2（具体写入哪个桶由 r2UploadSlot 指定）
   storageDriver: "local" | "r2";
   // R2 存储桶槽位列表（可添加多个）；r2UploadSlot 为新上传写入的桶下标
@@ -72,6 +75,7 @@ const DEFAULTS: SiteSettings = {
   siteName: "ImageHub",
   allowRegister: true,
   maxUploadMB: 50,
+  defaultSkin: "ink",
   storageDriver: "local",
   r2Slots: [],
   r2UploadSlot: 0,
@@ -157,10 +161,12 @@ export async function getSettings(): Promise<SiteSettings> {
     const legacyRedisUrl = decryptSecret(map.get("redisUrl"));
     // 槽位列表优先；老实例只有单地址字段时自动合成为单槽位（不要求手工迁移）
     const redisSlots = parseRedisSlots(map.get("redisSlots")) ?? (legacyRedisUrl ? [{ id: "legacy", url: legacyRedisUrl }] : []);
+    const rawDefaultSkin = map.get("defaultSkin");
     const value: SiteSettings = {
       siteName: map.get("siteName") ?? DEFAULTS.siteName,
       allowRegister: (map.get("allowRegister") ?? "true") === "true",
       maxUploadMB: Number(map.get("maxUploadMB") ?? DEFAULTS.maxUploadMB),
+      defaultSkin: rawDefaultSkin === "ink2" || rawDefaultSkin === "glass" ? rawDefaultSkin : "ink",
       storageDriver: map.get("storageDriver") === "r2" ? "r2" : "local",
       r2Slots,
       r2UploadSlot: Math.min(Math.max(Number(map.get("r2UploadSlot") ?? 0) || 0, 0), Math.max(r2Slots.length - 1, 0)),

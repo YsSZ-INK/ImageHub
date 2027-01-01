@@ -26,6 +26,7 @@ const ACTION_LABEL: Record<string, string> = {
   purge: "彻底删除",
   visibility: "可见性",
   rotate: "旋转",
+  rename: "重命名",
   album: "相册",
   post: "动态",
   post_delete: "动态",

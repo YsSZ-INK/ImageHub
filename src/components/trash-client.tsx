@@ -46,7 +46,7 @@ export function TrashClient() {
 
   async function batch(action: "restore" | "purge") {
     if (selected.size === 0) return;
-    if (action === "purge" && !confirm(`彻底删除选中的 ${selected.size} 张图片？不可恢复！`)) return;
+    if (action === "purge" && !confirm(`彻底删除选中的 ${selected.size} 张图片？不可恢复。`)) return;
     const res = await fetch("/api/images/batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -103,6 +103,8 @@ export function TrashClient() {
                 <img
                   src={img.thumbUrl}
                   alt={img.filename}
+                  width={400}
+                  height={400}
                   loading="lazy"
                   className="aspect-square w-full cursor-pointer bg-muted object-cover"
                   onClick={() => toggle(img.id)}
@@ -115,6 +117,7 @@ export function TrashClient() {
                 >
                   <input
                     type="checkbox"
+                    name={`pick-${img.id}`}
                     className="h-4 w-4"
                     checked={selected.has(img.id)}
                     onChange={() => toggle(img.id)}

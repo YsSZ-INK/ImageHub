@@ -41,6 +41,7 @@ export function CopyField({ imageId, filename }: { imageId: string; filename: st
           <r.icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <input
             readOnly
+            name={`action-${r.label}`}
             value={r.value}
             className="h-8 flex-1 rounded-md border border-border bg-muted/40 px-2 text-xs text-muted-foreground"
             aria-label={r.label}

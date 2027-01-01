@@ -17,6 +17,9 @@ import {
 import { AvatarFallbackIcon } from "@/components/avatar";
 import { NotificationBell } from "@/components/notification-bell";
 import { GlassDock } from "@/components/side-nav";
+import { LiquidBackdrop } from "@/components/liquid-glass-ui";
+import { isSuper } from "@/lib/roles";
+import type { SkinId } from "@/lib/skin";
 
 export type NavGroup = {
   label: string;
@@ -27,11 +30,13 @@ type Props = {
   siteName: string;
   user: { name: string; role: string; avatarUrl: string | null };
   navGroups: NavGroup[];
+  // 站点默认皮肤（未单独选择过主题的访客使用；超级管理员可在调色板菜单里修改）
+  defaultSkin: SkinId;
 };
 
 /** 深色顶栏：左站名 / 中当前页标题 / 右用户菜单（标题由路径在 navGroups 中匹配）。
  *  水墨新版皮肤下切换为浅色毛玻璃顶栏 + 居中玻璃 Dock（全部由 globals.css 按 data-skin 控制）。 */
-export function ConsoleTopBar({ siteName, user, navGroups }: Props) {
+export function ConsoleTopBar({ siteName, user, navGroups, defaultSkin }: Props) {
   const pathname = usePathname();
 
   const flat = navGroups.flatMap((g) => g.items);
@@ -51,7 +56,9 @@ export function ConsoleTopBar({ siteName, user, navGroups }: Props) {
   return (
     <header className="workspace-topbar sticky top-0 z-40 bg-stone-900 text-stone-50">
       <div className="workspace-topbar-row flex h-12 items-center justify-between px-4 md:px-6">
-        <div className="flex items-center gap-2">
+        <div className="workspace-brand-cluster relative flex items-center gap-2">
+          {/* 液态玻璃皮肤：品牌区与右侧操作区各一枚胶囊玻璃（由库组件渲染，其他皮肤不产生节点） */}
+          <LiquidBackdrop cornerRadius={999} displacementScale={20} blurAmount={0.24} saturation={155} aberrationIntensity={1.2} />
           <Link href="/gallery" className="workspace-brand flex items-center gap-2 font-bold">
             <span className="workspace-brand-mark"><Images className="size-5" /></span>
             <Images className="workspace-brand-plain h-5 w-5" />
@@ -74,8 +81,9 @@ export function ConsoleTopBar({ siteName, user, navGroups }: Props) {
         <div className="workspace-dock-wrap">
           <GlassDock items={flat.filter((i) => ["/gallery", "/images", "/albums", "/feed", "/settings"].includes(i.href))} />
         </div>
-        <div className="topbar-actions flex items-center gap-1">
-          <SkinSwitcher />
+        <div className="topbar-actions relative flex items-center gap-1">
+          <LiquidBackdrop cornerRadius={999} displacementScale={20} blurAmount={0.24} saturation={155} aberrationIntensity={1.2} />
+          <SkinSwitcher defaultSkin={defaultSkin} canManageDefault={isSuper(user.role)} />
           <ThemeToggle />
           {/* 通知铃铛：贴在头像左侧，未读数红点实时显示 */}
           <NotificationBell />

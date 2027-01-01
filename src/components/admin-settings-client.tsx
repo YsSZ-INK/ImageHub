@@ -187,6 +187,8 @@ function ResultCard({
         <img
           src={src}
           alt={title}
+          width={200}
+          height={200}
           loading="lazy"
           className="relative h-full w-full object-cover"
           onError={(e) => {
@@ -195,6 +197,7 @@ function ResultCard({
         />
         <input
           type="checkbox"
+          name="slot-select"
           className="absolute left-1.5 top-1.5 h-4 w-4"
           checked={checked}
           onChange={onToggle}
@@ -790,7 +793,7 @@ export function AdminSettingsClient() {
     }
     if (
       !confirm(
-        `确定用「${file.name}」还原站点？\n\n当前全部数据（用户、图片记录、相册、动态、站点设置与存储文件）将被备份内容覆盖，不可撤销！\n建议先「备份并下载」保存当前状态。`
+        `确定用「${file.name}」还原站点？\n\n当前全部数据（用户、图片记录、相册、动态、站点设置与存储文件）将被备份内容覆盖，不可撤销。\n建议先「备份并下载」保存当前状态。`
       )
     )
       return;
@@ -860,6 +863,7 @@ export function AdminSettingsClient() {
               // 内联改名：名字本身就是入口，回车或失焦结束；留空恢复默认名
               <Input
                 autoFocus
+                name="slot-label"
                 className="mr-1 h-7 w-36 px-2 text-xs"
                 placeholder={slotDisplayName({ type }, i, form.r2Slots.length)}
                 value={s.label ?? ""}
@@ -954,6 +958,7 @@ export function AdminSettingsClient() {
               <Label htmlFor={`r2-${i}-secret`}>Secret Access Key</Label>
               <PasswordInput
                 id={`r2-${i}-secret`}
+                autoComplete="new-password"
                 placeholder={secretPlaceholder}
                 value={s.secretAccessKey}
                 onChange={(e) => updSlot(i, { secretAccessKey: e.target.value })}
@@ -995,6 +1000,7 @@ export function AdminSettingsClient() {
               <Label htmlFor={`r2-${i}-secret`}>Access Key Secret</Label>
               <PasswordInput
                 id={`r2-${i}-secret`}
+                autoComplete="new-password"
                 placeholder={secretPlaceholder}
                 value={s.secretAccessKey}
                 onChange={(e) => updSlot(i, { secretAccessKey: e.target.value })}
@@ -1045,6 +1051,7 @@ export function AdminSettingsClient() {
               <Label htmlFor={`r2-${i}-secret`}>Secret Access Key</Label>
               <PasswordInput
                 id={`r2-${i}-secret`}
+                autoComplete="new-password"
                 placeholder={secretPlaceholder}
                 value={s.secretAccessKey}
                 onChange={(e) => updSlot(i, { secretAccessKey: e.target.value })}
@@ -1120,6 +1127,21 @@ export function AdminSettingsClient() {
           <div className="space-y-1.5">
             <Label htmlFor="site-name">站点名称</Label>
             <Input id="site-name" value={form.siteName} onChange={(e) => setForm({ ...form, siteName: e.target.value })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="default-skin">默认界面主题</Label>
+            <Select
+              id="default-skin"
+              value={form.defaultSkin}
+              onChange={(e) => setForm({ ...form, defaultSkin: e.target.value as SiteSettings["defaultSkin"] })}
+            >
+              <option value="ink">水墨（原版 · 宣纸与朱砂）</option>
+              <option value="ink2">水墨新版（玻璃工作台）</option>
+              <option value="glass">液态玻璃（Liquid Glass）</option>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              未单独选择过主题的访客使用该主题；已选过主题的用户不受影响，顶栏调色板图标可随时切换，被设为默认的主题会在名称后标注「默认」
+            </p>
           </div>
           <div className="flex items-center justify-between">
             <Label htmlFor="allow-reg">开放注册</Label>
@@ -1224,6 +1246,8 @@ export function AdminSettingsClient() {
             <Label htmlFor="smtp-pass">密码 / 授权码</Label>
             <PasswordInput
               id="smtp-pass"
+              name="smtp-pass"
+              autoComplete="new-password"
               placeholder={form.hasSmtpPass ? "已保存（留空保持不变）" : "邮箱服务方的授权码"}
               value={form.smtpPass}
               onChange={(e) => setForm({ ...form, smtpPass: e.target.value })}
@@ -1323,6 +1347,7 @@ export function AdminSettingsClient() {
                     <div className="min-w-0 flex-1">
                       <PasswordInput
                         autoComplete="off"
+                        name={`redis-url-${i}`}
                         aria-label={`${redisSlotBadge(i, form.redisMode)}地址`}
                         placeholder={
                           slot.hasUrl && !slot.url
@@ -1458,6 +1483,7 @@ export function AdminSettingsClient() {
             </Select>
             {form.postStorageDriver === "r2" && (
               <Select
+                name="post-upload-slot"
                 value={String(form.postUploadSlot)}
                 onChange={(e) => setForm({ ...form, postUploadSlot: Number(e.target.value) })}
               >
@@ -1832,6 +1858,7 @@ export function AdminSettingsClient() {
             </Button>
             <input
               ref={restoreInputRef}
+              name="restore-file"
               type="file"
               accept=".tar.gz,.tgz,application/gzip"
               className="hidden"

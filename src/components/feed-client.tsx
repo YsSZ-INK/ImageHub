@@ -171,6 +171,7 @@ export function FeedClient({ me }: { me: { name: string; avatarUrl: string | nul
         <CalendarDays className="ml-1 h-4 w-4 shrink-0 text-muted-foreground" />
         {years.length > 0 && (
           <Select
+            name="year"
             value={year}
             onChange={(e) => {
               setYear(e.target.value);
@@ -371,6 +372,7 @@ function Composer({
         <AvatarFallbackIcon name={me.name} url={me.avatarUrl} size={40} />
         <div className="min-w-0 flex-1 space-y-3">
           <Textarea
+            name="caption"
             placeholder="分享照片或写点什么…"
             value={caption}
             maxLength={1000}
@@ -410,6 +412,7 @@ function Composer({
             <div className="flex items-center gap-2">
               <input
                 ref={inputRef}
+                name="feed-files"
                 type="file"
                 accept="image/jpeg,.jpg,.jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,.mp4,.m4v,video/webm,.webm,video/quicktime,.mov,.mkv,video/x-matroska"
                 multiple
@@ -498,6 +501,8 @@ function PostCard({
               <img
                 src={post.images[0].thumbUrl}
                 alt={post.images[0].filename}
+                width={960}
+                height={720}
                 loading="lazy"
                 className="mt-2 max-h-96 max-w-full cursor-pointer rounded-lg bg-muted object-contain"
                 onClick={() => onPreview({ images: post.images, index: 0 })}
@@ -530,6 +535,8 @@ function PostCard({
                     key={img.id}
                     src={img.thumbUrl}
                     alt={img.filename}
+                    width={400}
+                    height={400}
                     loading="lazy"
                     className="aspect-square w-full cursor-pointer rounded-md bg-muted object-cover"
                     onClick={() => onPreview({ images: post.images, index: i })}
@@ -732,6 +739,8 @@ function PostComments({ post, onChange }: { post: FeedPost; onChange: (n: number
         )}
         <div className="flex gap-2">
           <Input
+            name="comment"
+            aria-label="写评论"
             value={draft}
             maxLength={500}
             placeholder={replyTarget ? `回复 @${replyTarget.user.name}…` : "写评论…"}

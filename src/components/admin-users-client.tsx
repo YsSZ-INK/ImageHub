@@ -123,7 +123,7 @@ export function AdminUsersClient() {
   async function removeUser(u: AdminUser) {
     if (
       !confirm(
-        `确定删除用户「${u.name}」？\n\n其全部图片、相册、图文动态与存储文件将被永久删除，不可恢复！\n建议优先使用「封禁」保留数据。`
+        `确定删除用户「${u.name}」？\n\n其全部图片、相册、图文动态与存储文件将被永久删除，不可恢复。\n建议优先使用「封禁」保留数据。`
       )
     )
       return;
@@ -155,7 +155,7 @@ export function AdminUsersClient() {
     }
     if (
       !confirm(
-        `确定删除选中的 ${targets.length} 个用户？${skipped > 0 ? `（${skipped} 个管理员/自己已自动跳过）` : ""}\n\n他们的全部图片、相册、图文动态与存储文件将被永久删除，不可恢复！\n建议优先使用「批量封禁」保留数据。`
+        `确定删除选中的 ${targets.length} 个用户？${skipped > 0 ? `（${skipped} 个管理员/自己已自动跳过）` : ""}\n\n他们的全部图片、相册、图文动态与存储文件将被永久删除，不可恢复。\n建议优先使用「批量封禁」保留数据。`
       )
     )
       return;
@@ -239,6 +239,7 @@ export function AdminUsersClient() {
         <h1 className="text-xl font-bold">用户管理</h1>
         <div className="flex gap-2">
           <Input
+            name="search-users"
             placeholder="搜索邮箱 / 用户名"
             className="w-56"
             value={search}
@@ -259,6 +260,7 @@ export function AdminUsersClient() {
         <label className="flex cursor-pointer items-center gap-2">
           <input
             type="checkbox"
+            name="select-all-users"
             checked={users.length > 0 && users.every((u) => selected.has(u.id))}
             onChange={(e) => toggleAll(e.target.checked)}
           />
@@ -288,6 +290,7 @@ export function AdminUsersClient() {
                 <th className="w-10 p-2.5">
                   <input
                     type="checkbox"
+                    name="select-all-users-table"
                     aria-label="全选本页"
                     checked={users.length > 0 && users.every((u) => selected.has(u.id))}
                     onChange={(e) => toggleAll(e.target.checked)}
@@ -308,6 +311,7 @@ export function AdminUsersClient() {
                   <td className="p-2.5">
                     <input
                       type="checkbox"
+                      name={`pick-user-${u.id}`}
                       aria-label={`选择 ${u.name}`}
                       checked={selected.has(u.id)}
                       onChange={() => toggle(u.id)}
@@ -441,6 +445,7 @@ export function AdminUsersClient() {
               <label className="text-sm text-muted-foreground">邮箱</label>
               <Input
                 type="email"
+                name="new-user-email"
                 placeholder="user@example.com"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -449,6 +454,7 @@ export function AdminUsersClient() {
             <div className="space-y-1.5">
               <label className="text-sm text-muted-foreground">用户名</label>
               <Input
+                name="new-user-name"
                 placeholder="2-20 个字符"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -457,6 +463,8 @@ export function AdminUsersClient() {
             <div className="space-y-1.5">
               <label className="text-sm text-muted-foreground">初始密码</label>
               <PasswordInput
+                name="new-user-password"
+                autoComplete="new-password"
                 placeholder="至少 8 位，含大小写字母与数字"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -465,7 +473,7 @@ export function AdminUsersClient() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-sm text-muted-foreground">角色</label>
-                <Select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                <Select name="new-user-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                   <option value="USER">普通用户</option>
                   <option value="ADMIN">管理员</option>
                   <option value="SUPERADMIN">超级管理员</option>
@@ -475,6 +483,7 @@ export function AdminUsersClient() {
                 <label className="text-sm text-muted-foreground">配额（GB，留空用默认）</label>
                 <Input
                   type="number"
+                  name="new-user-quota"
                   min="0.1"
                   step="0.1"
                   placeholder="默认"
@@ -503,6 +512,8 @@ export function AdminUsersClient() {
             <div className="space-y-1.5">
               <label className="text-sm text-muted-foreground">新密码</label>
               <PasswordInput
+                name="reset-password"
+                autoComplete="new-password"
                 placeholder="至少 8 位，含大小写字母与数字"
                 value={resetPwd}
                 onChange={(e) => setResetPwd(e.target.value)}

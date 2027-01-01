@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Toaster } from "sonner";
 import { getSettings } from "@/lib/settings";
-import { SKIN_COOKIE } from "@/lib/skin";
+import { SKIN_COOKIE, isSkinId, type SkinId } from "@/lib/skin";
+import { SkinProvider } from "@/components/skin-context";
 import "./globals.css";
 
 // 全站需登录，禁止构建期静态预渲染（避免构建环境访问数据库）
@@ -33,15 +34,18 @@ if(ct){
 }catch(e){}})()`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // 内置皮肤：默认水墨（ink），cookie 记为 ink2 时启用「水墨新版」（样式按 html[data-skin="ink2"] 隔离）
-  const skin = (await cookies()).get(SKIN_COOKIE)?.value === "ink2" ? "ink2" : undefined;
+  // 内置皮肤：优先取用户显式选择的 cookie（skin=ink / ink2 / glass）；
+  // 没有 cookie 时跟随「站点默认皮肤」（站点设置里的 defaultSkin，由超级管理员选择）
+  const [cookieStore, settings] = await Promise.all([cookies(), getSettings()]);
+  const rawSkin = cookieStore.get(SKIN_COOKIE)?.value;
+  const skin: SkinId = isSkinId(rawSkin) ? rawSkin : settings.defaultSkin;
   return (
     <html lang="zh-CN" data-skin={skin} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen antialiased">
-        {children}
+        <SkinProvider skin={skin}>{children}</SkinProvider>
         <Toaster position="top-center" richColors />
       </body>
     </html>

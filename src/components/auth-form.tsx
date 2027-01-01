@@ -206,6 +206,7 @@ export function AuthForm({ allowRegister }: { allowRegister: boolean }) {
               <PasswordInput
                 id="reg-password"
                 required
+                autoComplete="new-password"
                 value={regData.password}
                 onChange={(e) => setRegData({ ...regData, password: e.target.value })}
                 placeholder="至少 8 位，含大小写字母和数字"

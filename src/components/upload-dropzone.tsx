@@ -318,7 +318,7 @@ export function UploadDropzone({ onSettled, albums }: { onSettled?: () => void; 
       {albums && albums.length > 0 && (
         <div className="flex items-center gap-2 text-sm">
           <span className="shrink-0 text-muted-foreground">上传到相册</span>
-          <Select value={albumId} onChange={(e) => setAlbumId(e.target.value)} className="flex-1">
+          <Select name="upload-album" value={albumId} onChange={(e) => setAlbumId(e.target.value)} className="flex-1">
             <option value="">我的相册（默认）</option>
             {albums.map((a) => (
               <option key={a.id} value={a.id}>
@@ -333,6 +333,7 @@ export function UploadDropzone({ onSettled, albums }: { onSettled?: () => void; 
         <div className="flex items-center gap-2">
           <span className="shrink-0 text-muted-foreground">可见性</span>
           <Select
+            name="upload-visibility"
             value={visibility}
             onChange={(e) => setVisibility(e.target.value as "PRIVATE" | "UNLISTED" | "PUBLIC")}
             className="w-auto"
@@ -345,6 +346,7 @@ export function UploadDropzone({ onSettled, albums }: { onSettled?: () => void; 
         <label className="flex cursor-pointer items-center gap-1.5 select-none">
           <input
             type="checkbox"
+            name="upload-to-gallery"
             className="h-4 w-4 accent-seal"
             checked={visibility === "PUBLIC"}
             onChange={(e) => setVisibility(e.target.checked ? "PUBLIC" : "PRIVATE")}
@@ -377,6 +379,7 @@ export function UploadDropzone({ onSettled, albums }: { onSettled?: () => void; 
         </div>
         <input
           ref={inputRef}
+          name="upload-files"
           type="file"
           accept="image/jpeg,.jpg,.jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,.mp4,.m4v,video/webm,.webm,video/quicktime,.mov,.mkv,video/x-matroska"
           multiple
@@ -390,6 +393,8 @@ export function UploadDropzone({ onSettled, albums }: { onSettled?: () => void; 
 
       <div className="flex gap-2">
         <Input
+          name="remote-url"
+          aria-label="远程抓取地址"
           placeholder="或粘贴图片/视频 URL 远程抓取（https://…）"
           value={remoteUrl}
           onChange={(e) => setRemoteUrl(e.target.value)}

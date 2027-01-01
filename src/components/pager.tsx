@@ -44,6 +44,7 @@ export function Pager({
         <Input
           type="text"
           inputMode="numeric"
+          name="page"
           aria-label="页码"
           className="h-8 w-14 text-center text-xs"
           placeholder={String(page)}

@@ -6,6 +6,7 @@ import { ProgressiveImage } from "@/components/progressive-image";
 import { ImageOff, Play } from "lucide-react";
 import { Lightbox } from "@/components/lightbox";
 import { VisibilityBadge, ImageActions, RestoreButton } from "@/components/image-actions";
+import { LiquidBackdrop } from "@/components/liquid-glass-ui";
 import { preloadRaw, thumbSrcSet, GRID_SIZES, MASONRY_SIZES, EAGER_COUNT, videoCoverSrc } from "@/lib/utils";
 import type { ImageDTO } from "@/server/image.service";
 
@@ -58,6 +59,8 @@ export function ImageGrid({
       data-preview-id={img.id}
       className="group relative overflow-hidden rounded-xl border border-border/70 bg-muted/30 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-lg hover:shadow-foreground/10"
     >
+      {/* 液态玻璃皮肤：每张卡片由库组件铺真实液态玻璃（其他皮肤不产生节点） */}
+      <LiquidBackdrop className="lg-card" cornerRadius={12} displacementScale={14} blurAmount={0.18} saturation={155} aberrationIntensity={1} />
       {/* 缩略图走受保护路由；blurhash 占位 */}
       {failed.has(img.id) ? (
         <div className="flex h-40 items-center justify-center text-muted-foreground">

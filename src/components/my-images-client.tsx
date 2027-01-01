@@ -2,10 +2,12 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, FolderPlus, Trash2, X, Link2, UploadCloud, ChevronDown, ZoomIn, Play, Images, ImageOff, Copy } from "lucide-react";
+import { Loader2, FolderPlus, Trash2, X, Link2, UploadCloud, ChevronDown, ZoomIn, Play, Images, ImageOff, Copy, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/image-grid";
+import { InlineRenameInput } from "@/components/image-rename";
+import { LiquidBackdrop } from "@/components/liquid-glass-ui";
 import { Lightbox } from "@/components/lightbox";
 import { Pager } from "@/components/pager";
 import { UploadDropzone } from "@/components/upload-dropzone";
@@ -29,7 +31,7 @@ function ShareField({ label, value }: { label: string; value: string }) {
     <div className="space-y-1.5">
       <p className="text-xs font-medium">{label}</p>
       <div className="flex gap-2">
-        <Input readOnly value={value} className="text-xs" />
+        <Input readOnly value={value} aria-label={label} name={`share-${label}`} className="text-xs" />
         <Button variant="outline" size="sm" className="shrink-0" onClick={() => copyText(value)}>
           <Copy className="h-4 w-4" /> 复制
         </Button>
@@ -92,6 +94,8 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
   }, [items, previewEdge]);
   // 外链分享弹窗：展示加载好的原图 + 各格式复制
   const [shareFor, setShareFor] = useState<ImageDTO | null>(null);
+  // 重命名弹窗：当前正在改名的图片
+  const [renameFor, setRenameFor] = useState<{ id: string; filename: string } | null>(null);
 
   function toggle(id: string) {
     setSelected((s) => {
@@ -163,6 +167,7 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
     <div className="flex min-h-[calc(100vh-6rem)] flex-col space-y-4">
       {/* 筛选行：位置 / 画廊 两组分段胶囊 + 相册下拉；每组只占一个圆角容器，比一排描边按钮更紧凑 */}
       <div className="workspace-toolbar flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <LiquidBackdrop className="lg-toolbar" cornerRadius={18} displacementScale={22} blurAmount={0.24} saturation={155} aberrationIntensity={1.3} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="workspace-toolbar-label"><span className="workspace-toolbar-dot" />图片筛选</div>
           {[
@@ -207,7 +212,7 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <Select value={year} onChange={(e) => setYear(e.target.value)} className="h-8 w-28 text-xs" title="按年份筛选">
+          <Select id="filter-year" name="year" value={year} onChange={(e) => setYear(e.target.value)} className="h-8 w-28 text-xs" title="按年份筛选">
             <option value="">全部年份</option>
             {years.map((y) => (
               <option key={y} value={y}>
@@ -215,7 +220,7 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
               </option>
             ))}
           </Select>
-          <Select value={album} onChange={(e) => setAlbum(e.target.value)} className="h-8 w-40 text-xs">
+          <Select id="filter-album" name="album" value={album} onChange={(e) => setAlbum(e.target.value)} className="h-8 w-40 text-xs">
             <option value="">全部相册</option>
             {albums.map((a) => (
               <option key={a.id} value={a.id}>
@@ -236,10 +241,12 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
         <>
           {/* 选中与批量操作合成一条：默认只有勾选 / 全选，选中后才展开批量按钮 */}
           <div className="workspace-batch-bar flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-2 py-1.5">
+            <LiquidBackdrop cornerRadius={14} displacementScale={16} blurAmount={0.2} saturation={155} aberrationIntensity={1.1} />
             {/* 选中本页开关 + 已选计数合并为一个控件：勾选即选中本页，文字实时显示已选张数 */}
             <label className="flex cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground" title="勾选选中本页全部图片，取消勾选清除本页选中">
               <input
                 type="checkbox"
+                name="select-all"
                 className="h-3.5 w-3.5"
                 checked={items.length > 0 && items.every((i) => selected.has(i.id))}
                 onChange={(e) => {
@@ -351,6 +358,7 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
                     </div>
                   )}
                   <div data-reveal-item data-preview-id={img.id} className="workspace-image-card group relative overflow-hidden rounded-lg border border-border">
+                <LiquidBackdrop cornerRadius={18} displacementScale={14} blurAmount={0.18} saturation={155} aberrationIntensity={1} />
                 <div className="relative">
                 {img.kind === "video" ? (
                   <video
@@ -403,18 +411,40 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
                 >
                   <input
                     type="checkbox"
+                    name={`pick-${img.id}`}
                     className="h-4 w-4 accent-current"
                     checked={selected.has(img.id)}
                     onChange={() => toggle(img.id)}
                   />
                 </label>
-                <p className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent p-1.5 text-xs text-white opacity-0 group-hover:opacity-100">
-                  {img.filename}
-                </p>
+                {/* 重命名按钮：hover 显示在右上角，不触发选中 */}
+                <button
+                  type="button"
+                  aria-label="重命名"
+                  title="重命名"
+                  className="absolute right-2 top-2 rounded-md bg-black/60 p-1.5 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover:opacity-100"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setRenameFor(img);
+                  }}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
                 </div>
-                {/* 图片下方信息条：五格均分铺满图片宽度（外链 / 存储位置 / 画廊 / 可见性 / 大小），统一胶囊样式 */}
+                {/* 图片下方信息条：文件名独占一行，五枚胶囊等宽均分（外链 / 存储位置 / 画廊 / 可见性 / 大小） */}
               <div className="workspace-image-meta grid w-full grid-cols-5 gap-0.5 border-t bg-muted/50 px-1.5 py-1">
-                <p className="workspace-image-name" title={img.filename}>{img.filename}</p>
+                {renameFor?.id === img.id ? (
+                  <InlineRenameInput
+                    variant="inline"
+                    image={renameFor}
+                    onDone={(saved) => {
+                      setRenameFor(null);
+                      if (saved) loadPage(page);
+                    }}
+                  />
+                ) : (
+                  <p className="workspace-image-name" title={img.filename}>{img.filename}</p>
+                )}
                 <Button
                   variant="outline"
                   className="inline-flex h-4 w-full items-center justify-center gap-0.5 rounded px-0.5 text-[0.625rem] leading-none"
@@ -529,7 +559,7 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
             <DialogTitle>移动到相册</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Select value={albumId} onChange={(e) => setAlbumId(e.target.value)}>
+            <Select name="target-album" value={albumId} onChange={(e) => setAlbumId(e.target.value)}>
               <option value="">选择相册…</option>
               {albums.map((a) => (
                 <option key={a.id} value={a.id}>

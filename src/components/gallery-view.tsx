@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/input";
 import { ImageGrid, EmptyState, GridSkeleton } from "@/components/image-grid";
 import { Pager } from "@/components/pager";
 import { Slideshow } from "@/components/slideshow";
+import { LiquidBackdrop } from "@/components/liquid-glass-ui";
 import { useCursorPager } from "@/lib/use-cursor-pager";
 import type { ImageDTO } from "@/server/image.service";
 
@@ -69,10 +70,13 @@ export function GalleryView({
     <div className="space-y-4">
       {/* 顶部工具行：年份下拉（有年份可选时才出现）+ 布局切换 */}
       <div className="workspace-toolbar flex items-center justify-end gap-2">
+        <LiquidBackdrop className="lg-toolbar" cornerRadius={18} displacementScale={22} blurAmount={0.24} saturation={155} aberrationIntensity={1.3} />
         <div className="workspace-toolbar-label"><span className="workspace-toolbar-dot" />图片浏览 <span className="text-xs font-normal text-muted-foreground">{total !== null ? `共 ${total} 张` : ""}</span></div>
         <div className="flex flex-wrap items-center gap-2">
         {supportsYear && years.length > 0 && (
           <Select
+            id="gallery-year"
+            name="year"
             value={year}
             onChange={(e) => setYear(e.target.value)}
             className="h-8 w-28 text-xs"

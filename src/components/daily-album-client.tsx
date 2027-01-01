@@ -130,7 +130,7 @@ export function DailyAlbumClient({
           <Button onClick={() => fileRef.current?.click()} disabled={uploading} title="上传的照片会按存储设置写入，并自动发布成动态归入日常记录">
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} 上传照片
           </Button>
-          <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={uploadToDaily} />
+          <input ref={fileRef} name="daily-upload-file" type="file" accept="image/*,video/*" multiple className="hidden" onChange={uploadToDaily} />
         </div>
       </div>
 
@@ -138,7 +138,7 @@ export function DailyAlbumClient({
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Search className="h-4 w-4 text-muted-foreground" />
         {me.isAdmin && (
-          <Select value={owner} onChange={(e) => setOwner(e.target.value)} className="h-9 w-48 text-sm" title="按用户筛选">
+          <Select name="owner" value={owner} onChange={(e) => setOwner(e.target.value)} className="h-9 w-48 text-sm" title="按用户筛选">
             <option value="">全部用户</option>
             {uploaders.map((u) => (
               <option key={u.name} value={u.name}>
@@ -171,7 +171,7 @@ export function DailyAlbumClient({
       ) : (
         <>
           {/* 网格：每张卡片常驻显示上传者标签（需求核心） */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8">
+          <div className="daily-album-grid grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8">
             {items.map((img, idx) => (
               <div key={img.id} className="group overflow-hidden rounded-lg border border-border">
                 <div className="relative">
@@ -189,6 +189,8 @@ export function DailyAlbumClient({
                     <img
                       src={img.thumbUrl}
                       alt={img.filename}
+                      width={400}
+                      height={400}
                       loading="lazy"
                       className="aspect-square w-full cursor-pointer bg-muted object-cover"
                       onClick={() => setPreview(idx)}

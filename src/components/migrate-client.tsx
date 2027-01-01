@@ -191,8 +191,8 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
           <div className="flex flex-wrap items-center gap-3">
             <FolderInput className="h-5 w-5 text-muted-foreground" />
             <div className="flex items-center gap-2">
-              <Label className="text-sm text-muted-foreground">从</Label>
-              <select className={selectCls} value={from} onChange={(e) => {
+              <Label htmlFor="migrate-from" className="text-sm text-muted-foreground">从</Label>
+              <select id="migrate-from" name="from" className={selectCls} value={from} onChange={(e) => {
                 const next = e.target.value;
                 setFrom(next);
                 // 目标与新的源相同就自动换成另一个可用位置
@@ -206,8 +206,8 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
               </select>
             </div>
             <div className="flex items-center gap-2">
-              <Label className="text-sm text-muted-foreground">到</Label>
-              <select className={selectCls} value={to} onChange={(e) => setTo(e.target.value)} disabled={markers.length < 2}>
+              <Label htmlFor="migrate-to" className="text-sm text-muted-foreground">到</Label>
+              <select id="migrate-to" name="to" className={selectCls} value={to} onChange={(e) => setTo(e.target.value)} disabled={markers.length < 2}>
                 {markers.length < 2 && <option value="">暂无可迁移位置</option>}
                 {markers.map((m) => (
                   <option key={m.marker} value={m.marker}>{m.label}</option>
@@ -246,7 +246,7 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
             </label>
             <label className="flex items-center gap-2 text-sm">
               <span className="text-muted-foreground">速度</span>
-              <select className={selectCls} value={pace} onChange={(e) => setPace(e.target.value as MigrationPace)} disabled={running}>
+              <select id="migrate-pace" name="pace" className={selectCls} value={pace} onChange={(e) => setPace(e.target.value as MigrationPace)} disabled={running}>
                 <option value="slow">慢速 · 每张间隔 0.5 秒（推荐）</option>
                 <option value="gentle">极慢 · 每张间隔 1.5 秒</option>
                 <option value="fast">标准 · 不间隔</option>
@@ -332,6 +332,8 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
                           <img
                             src={img.thumbUrl}
                             alt={img.filename}
+                            width={400}
+                            height={400}
                             className="pointer-events-none h-full w-full object-cover"
                             loading="lazy"
                           />
@@ -377,6 +379,8 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
                 </Button>
                 <span>第</span>
                 <Input
+                  name="page"
+                  aria-label="页码"
                   className="h-8 w-16 px-2 text-center text-sm tabular-nums"
                   defaultValue={page}
                   key={`${from}-${page}`}

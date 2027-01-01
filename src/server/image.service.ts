@@ -603,6 +603,8 @@ async function assertOwnership(id: string, viewer: Viewer) {
 
 export async function updateImage(id: string, viewer: Viewer, data: { filename?: string; visibility?: string; albumId?: string | null }) {
   const old = await assertOwnership(id, viewer);
+  const filename = data.filename?.trim();
+  if (data.filename !== undefined && !filename) throw new AppError("文件名不能为空", 400);
   if (data.albumId) {
     const album = await prisma.album.findUnique({ where: { id: data.albumId } });
     if (!album || (album.userId !== viewer.id && !isSuper(viewer.role))) {
@@ -613,7 +615,7 @@ export async function updateImage(id: string, viewer: Viewer, data: { filename?:
   const img = await prisma.image.update({
     where: { id },
     data: {
-      filename: data.filename,
+      filename,
       visibility: data.visibility,
       albumId: data.albumId,
       // 可见性变更时递增 version：页面渲染出的直链 URL 随之换新，
@@ -627,6 +629,10 @@ export async function updateImage(id: string, viewer: Viewer, data: { filename?:
   // 「进入画廊」等可见性变更写入日志
   if (data.visibility && visibilityChanged) {
     await logActivity(viewer.id, "visibility", `把「${img.filename}」设为${VIS_TEXT[data.visibility] ?? data.visibility}`);
+  }
+  // 重命名写入日志
+  if (filename && filename !== old.filename) {
+    await logActivity(viewer.id, "rename", `把「${old.filename}」重命名为「${filename}」`);
   }
   return toDTO(img);
 }

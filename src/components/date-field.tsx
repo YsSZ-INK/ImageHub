@@ -180,6 +180,7 @@ export function DateField({
       >
         <input
           ref={refs[0]}
+          name="date-year"
           className={segCls(0)}
           inputMode="numeric"
           placeholder="年"
@@ -193,6 +194,7 @@ export function DateField({
         <span className="text-muted-foreground">/</span>
         <input
           ref={refs[1]}
+          name="date-month"
           className={segCls(1)}
           inputMode="numeric"
           placeholder="月"
@@ -206,6 +208,7 @@ export function DateField({
         <span className="text-muted-foreground">/</span>
         <input
           ref={refs[2]}
+          name="date-day"
           className={segCls(2)}
           inputMode="numeric"
           placeholder="日"

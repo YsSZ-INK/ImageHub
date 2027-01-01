@@ -40,7 +40,7 @@ export const changePasswordSchema = z.object({
 export const visibilityValues = ["PUBLIC", "UNLISTED", "PRIVATE"] as const;
 
 export const imageUpdateSchema = z.object({
-  filename: z.string().min(1).max(200).optional(),
+  filename: z.string().trim().min(1, "文件名不能为空").max(200, "文件名最长 200 个字符").optional(),
   visibility: z.enum(visibilityValues).optional(),
   albumId: z.string().nullable().optional(),
 });
@@ -90,6 +90,8 @@ export const adminSettingsSchema = z.object({
   siteName: z.string().min(1).max(50),
   allowRegister: z.boolean(),
   maxUploadMB: z.number().min(1).max(512),
+  // 站点默认皮肤：未单独选择过主题的访客使用
+  defaultSkin: z.enum(["ink", "ink2", "glass"]).default("ink"),
   // 存储驱动：local 本地磁盘 | r2 Cloudflare R2（写入桶由 r2UploadSlot 指定）
   storageDriver: z.enum(["local", "r2"]),
   r2Slots: z

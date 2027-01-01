@@ -106,6 +106,8 @@ export function AlbumsClient({ isAdmin }: { isAdmin?: boolean }) {
                   <img
                     src={a.coverUrl}
                     alt={a.name}
+                    width={600}
+                    height={400}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                   />

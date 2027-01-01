@@ -171,6 +171,7 @@ export function SettingsClient({ user }: Props) {
               <div>
                 <input
                   ref={fileRef}
+                  name="avatar-file"
                   type="file"
                   accept="image/*"
                   hidden
@@ -185,7 +186,7 @@ export function SettingsClient({ user }: Props) {
             <div className="space-y-1.5">
               <Label htmlFor="name">昵称 / 用户名</Label>
               <div className="flex gap-2">
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
+                <Input id="name" name="name" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
                 <Button onClick={saveName} disabled={savingName || name === user.name}>
                   {savingName ? <Loader2 className="animate-spin" /> : null} 保存
                 </Button>
@@ -234,11 +235,11 @@ export function SettingsClient({ user }: Props) {
           <CardContent className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="cur-pwd">当前密码</Label>
-              <PasswordInput id="cur-pwd" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+              <PasswordInput id="cur-pwd" name="current-password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="new-pwd">新密码（至少 8 位，含大小写字母和数字）</Label>
-              <PasswordInput id="new-pwd" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+              <PasswordInput id="new-pwd" name="new-password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             </div>
             <Button onClick={changePassword} disabled={savingPwd || !currentPassword || !newPassword}>
               {savingPwd ? <Loader2 className="animate-spin" /> : null} 更新密码

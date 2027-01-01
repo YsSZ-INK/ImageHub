@@ -80,7 +80,7 @@ export function AdminImagesClient() {
   }
 
   async function purge(id: string) {
-    if (!confirm("彻底删除该图片？不可恢复！")) return;
+    if (!confirm("彻底删除该图片？不可恢复。")) return;
     setActing(id);
     try {
       const res = await fetch(`/api/admin/images/${id}`, { method: "DELETE" });
@@ -117,7 +117,7 @@ export function AdminImagesClient() {
           {items.map((img) => (
             <div key={img.id} className="overflow-hidden rounded-lg border border-border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.thumbUrl} alt={img.filename} loading="lazy" className="aspect-video w-full bg-muted object-cover" />
+              <img src={img.thumbUrl} alt={img.filename} width={640} height={360} loading="lazy" className="aspect-video w-full bg-muted object-cover" />
               <div className="space-y-1.5 p-2.5">
                 <p className="truncate text-sm font-medium">{img.filename}</p>
                 <p className="text-xs text-muted-foreground">

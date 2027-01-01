@@ -17,7 +17,7 @@ export function ProgressiveImage({ placeholder, ...props }: ComponentProps<"img"
   return (
     <span className="progressive-image">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={placeholder} alt="" aria-hidden="true" loading={props.loading} className="progressive-placeholder" />
+      <img src={placeholder} alt="" aria-hidden="true" width={props.width} height={props.height} loading={props.loading} className="progressive-placeholder" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img {...props} data-loaded={loaded ? "true" : "false"} onLoad={(event) => { setLoaded(true); props.onLoad?.(event); }} />
     </span>

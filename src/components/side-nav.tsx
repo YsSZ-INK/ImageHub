@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef } from "react";
+import LiquidGlass from "liquid-glass-react";
+import { useSkin } from "@/components/skin-context";
 import {
   Users,
   Images,
@@ -93,24 +95,48 @@ export function SideNav({ items, horizontal = false }: { items: NavItem[]; horiz
   );
 }
 
-// 顶栏中央的玻璃快捷导航（水墨新版皮肤专属；默认皮肤隐藏，见 globals.css）
+// 顶栏中央的快捷导航：
+// - 水墨新版：原生 CSS 玻璃 Dock（鼠标靠近时图标弹性放大）
+// - 液态玻璃：外层为 rdev/liquid-glass-react 的 <LiquidGlass>（位移折射 + 色散边缘 + 鼠标跟随弹性位移）
+// - 默认水墨：不渲染
 export function GlassDock({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  return <nav aria-label="快捷导航" className="glass-dock"
-    onPointerMove={(e) => {
-      if (e.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const links = e.currentTarget.querySelectorAll<HTMLElement>("a");
-      links.forEach((el) => {
-        const r = el.getBoundingClientRect();
-        const distance = Math.abs(e.clientX - (r.left + r.width / 2));
-        el.style.setProperty("--dock-scale", String(1 + .38 * Math.exp(-distance * distance / 2200)));
-      });
-    }} onPointerLeave={(e) => e.currentTarget.querySelectorAll<HTMLElement>("a").forEach((el) => el.style.removeProperty("--dock-scale"))}>
-    {items.map((item) => {
-      const Icon = NAV_ICONS[item.icon] ?? Images;
-      return <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} aria-current={pathname === item.href ? "page" : undefined}>
-        <Icon className="size-4" /><span className="dock-label">{item.label}</span>
-      </Link>;
-    })}
-  </nav>;
+  const skin = useSkin();
+  if (skin === "ink") return null;
+  const dock = (
+    <nav aria-label="快捷导航" className="glass-dock"
+      onPointerMove={(e) => {
+        if (e.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const links = e.currentTarget.querySelectorAll<HTMLElement>("a");
+        links.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const distance = Math.abs(e.clientX - (r.left + r.width / 2));
+          el.style.setProperty("--dock-scale", String(1 + .38 * Math.exp(-distance * distance / 2200)));
+        });
+      }} onPointerLeave={(e) => e.currentTarget.querySelectorAll<HTMLElement>("a").forEach((el) => el.style.removeProperty("--dock-scale"))}>
+      {items.map((item) => {
+        const Icon = NAV_ICONS[item.icon] ?? Images;
+        return <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} aria-current={pathname === item.href ? "page" : undefined}>
+          <Icon className="size-4" /><span className="dock-label">{item.label}</span>
+        </Link>;
+      })}
+    </nav>
+  );
+  if (skin === "ink2") return dock;
+  return (
+    <LiquidGlass
+      className="ink-liquid-dock"
+      style={{ position: "absolute", top: "50%", left: "50%" }}
+      cornerRadius={999}
+      padding="6px 10px"
+      displacementScale={64}
+      blurAmount={0.22}
+      saturation={155}
+      aberrationIntensity={1.6}
+      elasticity={0.28}
+      mode="standard"
+    >
+      {dock}
+    </LiquidGlass>
+  );
 }

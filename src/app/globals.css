@@ -260,20 +260,20 @@ main {
 
 /* ===================================================================
    皮肤：水墨新版（水墨2 / DawnUI 工作台风格）
-   所有新皮肤样式都限定在 html[data-skin="ink2"] 下；默认「水墨」皮肤
-   完全按上方的原有规则渲染，两套样式互不影响。切换入口见 skin-switcher.tsx。
+   所有新版骨架样式都限定在 :is(html[data-skin="ink2"], html[data-skin="glass"]) 下（ink2 = 水墨新版，glass = 液态玻璃）；
+   默认「水墨」皮肤完全按上方的原有规则渲染，互不影响。切换入口见 skin-switcher.tsx。
    =================================================================== */
 /* 默认皮肤下隐藏新版专属装饰元素 */
-html:not([data-skin="ink2"]) :is(.workspace-brand-mark, .workspace-dock-wrap, .workspace-toolbar-label, .workspace-image-name, .elastic-nav-highlight) {
+html:not([data-skin="ink2"]):not([data-skin="glass"]) :is(.workspace-brand-mark, .workspace-dock-wrap, .workspace-toolbar-label, .elastic-nav-highlight) {
   display: none;
 }
 /* 大屏模式的轮播画框两种皮肤共用（仅新版带切换动画） */
 .carousel-frame { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; perspective: 1200px; }
 
 /* DawnUI 图片渐显 */
-html[data-skin="ink2"] .progressive-image { position: relative; display: block; overflow: hidden; }
-html[data-skin="ink2"] .progressive-image > img { display: block; }
-html[data-skin="ink2"] .progressive-image .progressive-placeholder {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .progressive-image { position: relative; display: block; overflow: hidden; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .progressive-image > img { display: block; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .progressive-image .progressive-placeholder {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -283,8 +283,8 @@ html[data-skin="ink2"] .progressive-image .progressive-placeholder {
   transform: scale(1.08);
   pointer-events: none;
 }
-html[data-skin="ink2"] .progressive-image > img[data-loaded="false"] { opacity: 0; }
-html[data-skin="ink2"] .progressive-image > img[data-loaded="true"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .progressive-image > img[data-loaded="false"] { opacity: 0; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .progressive-image > img[data-loaded="true"] {
   animation: dawn-image-reveal .55s cubic-bezier(.4, 0, .2, 1) both;
 }
 @keyframes dawn-image-reveal {
@@ -292,18 +292,18 @@ html[data-skin="ink2"] .progressive-image > img[data-loaded="true"] {
   to { clip-path: circle(75% at 50% 50%); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-html[data-skin="ink2"] .progressive-image > img[data-loaded="true"] { animation: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .progressive-image > img[data-loaded="true"] { animation: none; }
 }
 /* 水墨界面的毛玻璃面板 */
-html[data-skin="ink2"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) {
   --surface-glass: var(--card);
   --surface-glass-edge: var(--border);
   --surface-glass-shadow: 220 25% 20%;
 }
-html[data-skin="ink2"].dark {
+:is(html[data-skin="ink2"], html[data-skin="glass"]).dark {
   --surface-glass-shadow: 0 0% 0%;
 }
-html[data-skin="ink2"] .console-shell [data-slot="card"], html[data-skin="ink2"] .console-shell [class~="bg-card"], html[data-skin="ink2"] .console-shell [class~="bg-card/70"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-slot="card"], :is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [class~="bg-card"], :is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [class~="bg-card/70"] {
   background-color: hsl(var(--surface-glass) / .68);
   border-color: hsl(var(--surface-glass-edge) / .65);
   box-shadow: 0 1px 1px hsl(0 0% 100% / .24) inset,
@@ -311,33 +311,33 @@ html[data-skin="ink2"] .console-shell [data-slot="card"], html[data-skin="ink2"]
   backdrop-filter: blur(14px) saturate(125%);
   -webkit-backdrop-filter: blur(14px) saturate(125%);
 }
-html[data-skin="ink2"] .console-shell aside.sticky, html[data-skin="ink2"] .console-shell [class~="bg-background/55"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell aside.sticky, :is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [class~="bg-background/55"] {
   background-color: hsl(var(--background) / .68);
   border-color: hsl(var(--surface-glass-edge) / .65);
   backdrop-filter: blur(18px) saturate(130%);
   -webkit-backdrop-filter: blur(18px) saturate(130%);
 }
-html[data-skin="ink2"] .console-shell > header {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell > header {
   background: hsl(0 0% 9% / .8);
   border-bottom: 1px solid hsl(0 0% 100% / .15);
   backdrop-filter: blur(18px) saturate(130%);
   -webkit-backdrop-filter: blur(18px) saturate(130%);
 }
-html[data-skin="ink2"] [data-slot="dialog-content"], html[data-skin="ink2"] [data-slot="dropdown-menu-content"], html[data-skin="ink2"] [data-slot="select-content"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) [data-slot="dialog-content"], :is(html[data-skin="ink2"], html[data-skin="glass"]) [data-slot="dropdown-menu-content"], :is(html[data-skin="ink2"], html[data-skin="glass"]) [data-slot="select-content"] {
   background-color: hsl(var(--popover) / .88);
   border-color: hsl(var(--border) / .7);
   backdrop-filter: blur(18px) saturate(130%);
   -webkit-backdrop-filter: blur(18px) saturate(130%);
 }
 @media (prefers-reduced-transparency: reduce) {
-html[data-skin="ink2"] .console-shell [data-slot="card"], html[data-skin="ink2"] .console-shell [class~="bg-card"], html[data-skin="ink2"] .console-shell aside.sticky, html[data-skin="ink2"] [data-slot="dialog-content"], html[data-skin="ink2"] [data-slot="dropdown-menu-content"], html[data-skin="ink2"] [data-slot="select-content"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-slot="card"], :is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [class~="bg-card"], :is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell aside.sticky, :is(html[data-skin="ink2"], html[data-skin="glass"]) [data-slot="dialog-content"], :is(html[data-skin="ink2"], html[data-skin="glass"]) [data-slot="dropdown-menu-content"], :is(html[data-skin="ink2"], html[data-skin="glass"]) [data-slot="select-content"] {
     background-color: hsl(var(--card));
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
 }
 /* DawnUI 交互 */
-html[data-skin="ink2"] .elastic-nav-highlight {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .elastic-nav-highlight {
   position: absolute;
   pointer-events: none;
   border-radius: .65rem;
@@ -345,8 +345,8 @@ html[data-skin="ink2"] .elastic-nav-highlight {
   border: 1px solid hsl(var(--seal) / .22);
   box-shadow: 0 2px 12px hsl(var(--seal) / .1);
 }
-html[data-skin="ink2"] .elastic-nav-highlight[hidden] { display: none; }
-html[data-skin="ink2"] .glass-dock {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .elastic-nav-highlight[hidden] { display: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .glass-dock {
   display: flex;
   align-items: center;
   gap: .65rem;
@@ -356,7 +356,7 @@ html[data-skin="ink2"] .glass-dock {
   background: hsl(0 0% 100% / .12);
   backdrop-filter: blur(16px) saturate(140%);
 }
-html[data-skin="ink2"] .glass-dock a {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .glass-dock a {
   display: grid;
   place-items: center;
   width: 2rem;
@@ -366,9 +366,9 @@ html[data-skin="ink2"] .glass-dock a {
   transform-origin: center bottom;
   transition: transform 220ms cubic-bezier(.22,1.4,.36,1), background-color 180ms;
 }
-html[data-skin="ink2"] .glass-dock a:hover, html[data-skin="ink2"] .glass-dock a[aria-current="page"] { background: hsl(0 0% 100% / .18); }
-html[data-skin="ink2"] .console-shell [data-slot="card"], html[data-skin="ink2"] .console-shell [data-formation-item] { position: relative; }
-html[data-skin="ink2"] .console-shell [data-slot="card"][data-lit]::after, html[data-skin="ink2"] .console-shell [data-formation-item][data-lit]::after {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .glass-dock a:hover, :is(html[data-skin="ink2"], html[data-skin="glass"]) .glass-dock a[aria-current="page"] { background: hsl(0 0% 100% / .18); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-slot="card"], :is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-formation-item] { position: relative; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-slot="card"][data-lit]::after, :is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-formation-item][data-lit]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -376,31 +376,31 @@ html[data-skin="ink2"] .console-shell [data-slot="card"][data-lit]::after, html[
   pointer-events: none;
   background: radial-gradient(240px circle at var(--light-x) var(--light-y), hsl(var(--seal) / .13), transparent 75%);
 }
-html[data-skin="ink2"] .console-shell [data-slot="button"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-slot="button"] {
   translate: var(--mag-x, 0px) var(--mag-y, 0px);
   transition: translate 260ms cubic-bezier(.22,1.5,.36,1), background-color 180ms, color 180ms;
 }
-html[data-skin="ink2"] .console-shell [data-motion="pending"] { opacity: 0; transform: translateY(18px); }
-html[data-skin="ink2"] .console-shell [data-motion="pending"]:focus-within { opacity: 1; transform: none; }
-html[data-skin="ink2"] .console-shell [data-motion="visible"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-motion="pending"] { opacity: 0; transform: translateY(18px); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-motion="pending"]:focus-within { opacity: 1; transform: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-motion="visible"] {
   animation: dawn-stagger-in 480ms cubic-bezier(.22,1,.36,1) var(--reveal-delay, 0ms) both;
 }
 @keyframes dawn-stagger-in {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
 }
-html[data-skin="ink2"] .expandable-panel { transform-origin: top left; }
-html[data-skin="ink2"] .expandable-panel.is-expanded {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .expandable-panel { transform-origin: top left; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .expandable-panel.is-expanded {
   position: fixed;
   inset: clamp(.75rem, 4vw, 3.5rem);
   z-index: 91;
   overflow: auto;
 }
-html[data-skin="ink2"] .expandable-scrim { position: fixed; inset: 0; z-index: 90; background: #10142080; backdrop-filter: blur(6px); }
-html[data-skin="ink2"] .expand-card-trigger { position: absolute; right: .65rem; top: .65rem; z-index: 2; }
-html[data-skin="ink2"] .expandable-panel.is-expanded [data-slot="card"] { min-height: 100%; }
-html[data-skin="ink2"] .expandable-panel [data-slot="card-header"] { padding-right: 3rem; }
-html[data-skin="ink2"] .carousel-light {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .expandable-scrim { position: fixed; inset: 0; z-index: 90; background: #10142080; backdrop-filter: blur(6px); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .expand-card-trigger { position: absolute; right: .65rem; top: .65rem; z-index: 2; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .expandable-panel.is-expanded [data-slot="card"] { min-height: 100%; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .expandable-panel [data-slot="card-header"] { padding-right: 3rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-light {
   position: absolute;
   inset: 0;
   background-position: center;
@@ -410,9 +410,9 @@ html[data-skin="ink2"] .carousel-light {
   pointer-events: none;
   animation: dawn-light-in 550ms ease-out both;
 }
-html[data-skin="ink2"] .carousel-frame { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; perspective: 1200px; }
-html[data-skin="ink2"] .carousel-frame img { animation: dawn-carousel-next 480ms cubic-bezier(.22,1,.36,1) both; }
-html[data-skin="ink2"] .carousel-frame[data-direction="prev"] img { animation-name: dawn-carousel-prev; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-frame { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; perspective: 1200px; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-frame img { animation: dawn-carousel-next 480ms cubic-bezier(.22,1,.36,1) both; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-frame[data-direction="prev"] img { animation-name: dawn-carousel-prev; }
 @keyframes dawn-carousel-next {
   from { opacity: 0; scale: .94; rotate: y 14deg; }
   to { opacity: 1; scale: 1; rotate: y 0deg; }
@@ -423,59 +423,59 @@ html[data-skin="ink2"] .carousel-frame[data-direction="prev"] img { animation-na
 }
 @keyframes dawn-light-in { from { opacity: 0; } to { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) {
-html[data-skin="ink2"] .console-shell [data-motion], html[data-skin="ink2"] .carousel-frame img, html[data-skin="ink2"] .carousel-light { animation: none !important; opacity: 1; transform: none; }
-html[data-skin="ink2"] .console-shell [data-slot="button"] { translate: none; transition: none; }
-html[data-skin="ink2"] .glass-dock a { transform: none !important; transition: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-motion], :is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-frame img, :is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-light { animation: none !important; opacity: 1; transform: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-slot="button"] { translate: none; transition: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .glass-dock a { transform: none !important; transition: none; }
 }
 /* 工作空间 */
-html[data-skin="ink2"] .console-shell > .workspace-topbar {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell > .workspace-topbar {
   color: hsl(var(--foreground));
   background: hsl(var(--background) / .83);
   border-bottom: 1px solid hsl(var(--border) / .75);
   box-shadow: 0 2px 18px hsl(var(--surface-glass-shadow) / .05);
 }
-html[data-skin="ink2"] .workspace-brand { display: inline-flex; align-items: center; gap: .65rem; }
-html[data-skin="ink2"] .workspace-brand-mark {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-brand { display: inline-flex; align-items: center; gap: .65rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-brand-mark {
   display: grid; place-items: center; width: 2.4rem; height: 2.4rem;
   border-radius: .8rem; color: hsl(var(--seal-foreground)); background: hsl(var(--seal));
   box-shadow: inset 0 0 0 1px hsl(0 0% 100% / .2), 0 3px 10px hsl(var(--seal) / .2);
 }
-html[data-skin="ink2"] .workspace-doc-link {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-doc-link {
   display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .55rem;
   border: 1px solid hsl(var(--border)); border-radius: .55rem;
   color: hsl(var(--muted-foreground)); font-size: .75rem;
 }
-html[data-skin="ink2"] .workspace-doc-link:hover { color: hsl(var(--foreground)); background: hsl(var(--accent) / .6); }
-html[data-skin="ink2"] .workspace-dock-wrap { display: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-doc-link:hover { color: hsl(var(--foreground)); background: hsl(var(--accent) / .6); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-dock-wrap { display: none; }
 @media (min-width: 1100px) {
-html[data-skin="ink2"] .workspace-dock-wrap { display: block; position: absolute; left: 50%; transform: translateX(-50%); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-dock-wrap { display: block; position: absolute; left: 50%; transform: translateX(-50%); }
 }
-html[data-skin="ink2"] .workspace-topbar .glass-dock {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar .glass-dock {
   gap: .35rem; padding: .3rem; border-color: hsl(var(--border) / .85);
   background: hsl(var(--card) / .64);
   box-shadow: inset 0 1px 0 hsl(0 0% 100% / .28), 0 3px 12px hsl(var(--surface-glass-shadow) / .08);
 }
-html[data-skin="ink2"] .workspace-topbar .glass-dock a {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar .glass-dock a {
   display: flex; align-items: center; justify-content: center; gap: .4rem;
   width: auto; min-width: 2.25rem; height: 2.4rem; padding: 0 .65rem;
   color: hsl(var(--muted-foreground)); transform: none;
 }
-html[data-skin="ink2"] .workspace-topbar .glass-dock a svg {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar .glass-dock a svg {
   transform: scale(var(--dock-scale, 1)); transform-origin: center bottom;
   transition: transform 220ms cubic-bezier(.22,1.4,.36,1);
 }
-html[data-skin="ink2"] .workspace-topbar .glass-dock a:hover, html[data-skin="ink2"] .workspace-topbar .glass-dock a[aria-current="page"] {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar .glass-dock a:hover, :is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar .glass-dock a[aria-current="page"] {
   color: hsl(var(--seal)); background: hsl(var(--seal) / .1);
 }
-html[data-skin="ink2"] .dock-label { display: none; font-size: .75rem; white-space: nowrap; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .dock-label { display: none; font-size: .75rem; white-space: nowrap; }
 @media (min-width: 1400px) {
-html[data-skin="ink2"] .dock-label { display: inline; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .dock-label { display: inline; }
 }
-html[data-skin="ink2"] .workspace-layout {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-layout {
   display: flex; align-items: flex-start; gap: clamp(1rem, 2vw, 2rem);
   padding: clamp(.85rem, 1.7vw, 1.75rem);
 }
-html[data-skin="ink2"] .workspace-sidebar {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar {
   display: none; flex-direction: column; flex-shrink: 0; position: sticky; top: 5.5rem;
   width: 14.5rem; height: calc(100dvh - 7rem); min-height: 12rem;
   border: 1px solid hsl(var(--border) / .8); border-radius: 1.2rem;
@@ -483,104 +483,113 @@ html[data-skin="ink2"] .workspace-sidebar {
   box-shadow: 0 8px 28px -20px hsl(var(--surface-glass-shadow) / .35);
 }
 @media (min-width: 768px) {
-html[data-skin="ink2"] .workspace-sidebar { display: flex; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar { display: flex; }
 }
-html[data-skin="ink2"] .workspace-sidebar nav a { padding-top: .65rem; padding-bottom: .65rem; }
-html[data-skin="ink2"] .workspace-sidebar > div:first-child { padding: .9rem; }
-html[data-skin="ink2"] .workspace-main { flex: 1; min-width: 0; }
-html[data-skin="ink2"] .workspace-toolbar {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar nav a { padding-top: .65rem; padding-bottom: .65rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar > div:first-child { padding: .9rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-main { flex: 1; min-width: 0; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-toolbar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem;
   padding: .75rem 1rem; border: 1px solid hsl(var(--border) / .75); border-radius: 1rem;
   background: hsl(var(--card) / .68); backdrop-filter: blur(16px);
 }
-html[data-skin="ink2"] .workspace-toolbar-label { display: flex; align-items: center; gap: .55rem; font-size: .9rem; font-weight: 600; }
-html[data-skin="ink2"] .workspace-toolbar-dot { width: .5rem; height: .5rem; border-radius: 50%; background: hsl(var(--seal)); }
-html[data-skin="ink2"] .workspace-batch-bar {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-toolbar-label { display: flex; align-items: center; gap: .55rem; font-size: .9rem; font-weight: 600; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-toolbar-dot { width: .5rem; height: .5rem; border-radius: 50%; background: hsl(var(--seal)); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-batch-bar {
   display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
   padding: .65rem .8rem; border: 1px solid hsl(var(--border) / .75); border-radius: 1rem;
   background: hsl(var(--card) / .65); backdrop-filter: blur(16px);
 }
-html[data-skin="ink2"] .workspace-image-grid {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.75rem, 1.4vw, 1.35rem);
+/* 水墨新版 / 液态玻璃：图片网格一行六张（小屏 2 列、≥640px 4 列、≥1024px 6 列） */
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.6rem, 1vw, 1rem);
 }
 @media (min-width: 640px) {
-html[data-skin="ink2"] .workspace-image-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (min-width: 1100px) {
-html[data-skin="ink2"] .workspace-image-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 1024px) {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
-@media (min-width: 1700px) {
-html[data-skin="ink2"] .workspace-image-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
-html[data-skin="ink2"] .workspace-image-card {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-card {
   box-shadow: 0 6px 20px -15px hsl(var(--surface-glass-shadow) / .4);
   backdrop-filter: blur(14px);
 }
-html[data-skin="ink2"] .workspace-image-meta {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta {
   display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
   padding: .55rem; border-top: 1px solid hsl(var(--border) / .8); background: hsl(var(--muted) / .4);
 }
-html[data-skin="ink2"] .workspace-image-meta > * { width: auto !important; min-width: 0; padding-inline: .4rem !important; }
-html[data-skin="ink2"] .workspace-image-meta > .workspace-image-name {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta > * { width: auto !important; min-width: 0; padding-inline: .4rem !important; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta > .workspace-image-name {
   width: 100% !important; padding: .1rem .15rem .3rem !important;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; font-weight: 600;
 }
-html[data-skin="ink2"] .console-shell [data-reveal-item][data-lit]::after {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .console-shell [data-reveal-item][data-lit]::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: radial-gradient(240px circle at var(--light-x) var(--light-y), hsl(var(--seal) / .13), transparent 75%);
 }
-html[data-skin="ink2"] .expandable-panel.is-expanded { inset: 0; }
-html[data-skin="ink2"] .carousel-neighbors { position: absolute; inset: 0; perspective: 1100px; pointer-events: none; overflow: hidden; }
-html[data-skin="ink2"] .carousel-neighbor {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .expandable-panel.is-expanded { inset: 0; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-neighbors { position: absolute; inset: 0; perspective: 1100px; pointer-events: none; overflow: hidden; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-neighbor {
   position: absolute; top: 50%; width: 22vw; height: 48vh; border-radius: 1.2rem;
   background-position: center; background-size: cover; opacity: .48;
   box-shadow: 0 12px 50px #0008; border: 1px solid #fff3;
 }
-html[data-skin="ink2"] .carousel-neighbor.previous { left: 1%; transform: translateY(-50%) rotateY(34deg); }
-html[data-skin="ink2"] .carousel-neighbor.next { right: 1%; transform: translateY(-50%) rotateY(-34deg); }
-html[data-skin="ink2"] .carousel-stage { pointer-events: none; }
-html[data-skin="ink2"] .carousel-stage img, html[data-skin="ink2"] .carousel-stage video { pointer-events: auto; }
-html[data-skin="ink2"] .carousel-stage .carousel-frame { width: 76%; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-neighbor.previous { left: 1%; transform: translateY(-50%) rotateY(34deg); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-neighbor.next { right: 1%; transform: translateY(-50%) rotateY(-34deg); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-stage { pointer-events: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-stage img, :is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-stage video { pointer-events: auto; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-stage .carousel-frame { width: 76%; }
 @media (max-width: 767px) {
-html[data-skin="ink2"] .carousel-neighbors { display: none; }
-html[data-skin="ink2"] .carousel-stage .carousel-frame { width: 100%; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-neighbors { display: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .carousel-stage .carousel-frame { width: 100%; }
 }
 @media (max-width: 767px) {
-html[data-skin="ink2"] .workspace-layout { display: block; }
-html[data-skin="ink2"] .workspace-doc-link { display: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-layout { display: block; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-doc-link { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-html[data-skin="ink2"] .workspace-topbar .glass-dock a svg { transform: none; transition: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar .glass-dock a svg { transform: none; transition: none; }
 }
 
 /* ===== 双皮肤共存的细节修正（仅水墨新版生效） ===== */
-html[data-skin="ink2"] .workspace-topbar > .workspace-topbar-row { height: 4rem; }
-html[data-skin="ink2"] .workspace-main { padding: 0; }
-html[data-skin="ink2"] .workspace-brand-plain { display: none; }
-html[data-skin="ink2"] .workspace-brand > span:last-child { display: inline; }
-html[data-skin="ink2"] .workspace-image-card { border-radius: 1rem; background-color: hsl(var(--card) / .65); }
-html[data-skin="ink2"] .workspace-image-name { display: block; }
-html[data-skin="ink2"] .side-link,
-html[data-skin="ink2"] .side-link:hover,
-html[data-skin="ink2"] .side-link[aria-current="page"] { background-color: transparent; }
-html[data-skin="ink2"] .side-link[aria-current="page"] { color: hsl(var(--seal)); font-weight: 600; }
-html[data-skin="ink2"] .side-active-bar,
-html[data-skin="ink2"] .side-active-dot { display: none; }
-html[data-skin="ink2"] .workspace-topbar button { color: hsl(var(--foreground) / .82); }
-html[data-skin="ink2"] .workspace-topbar button:hover { background-color: hsl(var(--accent) / .7); color: hsl(var(--foreground)); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar > .workspace-topbar-row { height: 4rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-main { padding: 0; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-brand-plain { display: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-brand > span:last-child { display: inline; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-card { border-radius: 1rem; background-color: hsl(var(--card) / .65); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-name { display: block; }
+/* 信息条内重命名：输入框顶替文件名占满整行（跨全部列），与其他卡片文件名行位置一致 */
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta > .workspace-image-rename {
+  grid-column: 1 / -1;
+  width: 100% !important;
+  min-width: 0;
+  padding: 0.1rem 0.15rem 0.3rem !important;
+}
+/* 信息条行内重命名输入框：朱砂描边 + 聚焦光环 + 朱砂选区（全局 * 边框色会盖掉 Tailwind 的 border-seal/60） */
+.workspace-image-rename input { border-color: hsl(var(--seal) / 0.55); }
+.workspace-image-rename input:focus { border-color: hsl(var(--seal) / 0.8); box-shadow: 0 0 0 3px hsl(var(--seal) / 0.16); }
+.workspace-image-rename input::selection { background: hsl(var(--seal) / 0.2); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .side-link,
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .side-link:hover,
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .side-link[aria-current="page"] { background-color: transparent; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .side-link[aria-current="page"] { color: hsl(var(--seal)); font-weight: 600; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .side-active-bar,
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .side-active-dot { display: none; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar button { color: hsl(var(--foreground) / .82); }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar button:hover { background-color: hsl(var(--accent) / .7); color: hsl(var(--foreground)); }
 @media (min-width: 1024px) {
-  html[data-skin="ink2"] .topbar-title { display: none; }
+  :is(html[data-skin="ink2"], html[data-skin="glass"]) .topbar-title { display: none; }
 }
 
 /* ===== 水墨新版：细节对齐修正 ===== */
 /* 图片底部信息条：文件名独占一行，五枚胶囊在下方等宽均分一行，避免大小标签折行造成卡片高低不齐 */
-html[data-skin="ink2"] .workspace-image-meta {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.25rem;
   align-items: center;
 }
-html[data-skin="ink2"] .workspace-image-meta > * {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta > * {
   width: 100% !important;
   min-width: 0;
   padding-inline: 0.2rem !important;
@@ -588,14 +597,512 @@ html[data-skin="ink2"] .workspace-image-meta > * {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-html[data-skin="ink2"] .workspace-image-meta > .workspace-image-name {
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta > .workspace-image-name {
   grid-column: 1 / -1;
   width: 100% !important;
   padding: 0.1rem 0.15rem 0.3rem !important;
 }
+/* 六列布局下卡片变窄：五枚胶囊改为三列两行排布，避免文字被截断，同时保持卡片等高 */
+@media (max-width: 1759px) {
+  :is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* 每日相册同样保持一行六张（≥1536px 时覆盖默认 8 列） */
+@media (min-width: 1536px) {
+  :is(html[data-skin="ink2"], html[data-skin="glass"]) .daily-album-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 /* 侧栏：收紧导航项间距让内容正好放下，滚动时使用细滚动条（与底部存储卡片边距对齐） */
-html[data-skin="ink2"] .workspace-sidebar nav a { padding-top: 0.5rem; padding-bottom: 0.5rem; }
-html[data-skin="ink2"] .workspace-sidebar > div:first-child { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
-html[data-skin="ink2"] .workspace-sidebar > div:first-child::-webkit-scrollbar { width: 6px; }
-html[data-skin="ink2"] .workspace-sidebar > div:first-child::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 99px; }
-html[data-skin="ink2"] .workspace-sidebar > div:first-child::-webkit-scrollbar-track { background: transparent; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar nav a { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar > div:first-child { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar > div:first-child::-webkit-scrollbar { width: 6px; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar > div:first-child::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 99px; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar > div:first-child::-webkit-scrollbar-track { background: transparent; }
+
+/* ===================================================================
+   液态玻璃（Liquid Glass）皮肤层 · 全部由 rdev/liquid-glass-react 重写
+   所有玻璃面（顶栏 Dock / 顶栏品牌胶囊 / 顶栏操作胶囊 / 侧栏 / 工具栏 / 批量条 / 图片卡片）
+   都由 <LiquidGlass> 组件渲染：SVG 位移折射（feDisplacementMap）+ 背景模糊 + 边缘色散 + 高光描边；
+   其余控件（按钮 / 输入框 / 弹层 / 文字）沿用同一材质语言的 CSS 玻璃样式。
+   全部限定在 html[data-skin="glass"] 下，水墨与水墨新版不受影响。
+   =================================================================== */
+html[data-skin="glass"] {
+  --lg-highlight: hsl(0 0% 100% / 0.8);
+  --lg-rim: hsl(0 0% 100% / 0.62);
+  --lg-surface: hsl(var(--card) / 0.34);
+  --lg-surface-strong: hsl(var(--card) / 0.66);
+  --lg-sheen: linear-gradient(140deg, hsl(0 0% 100% / 0.4) 0%, hsl(0 0% 100% / 0.1) 30%, hsl(0 0% 100% / 0) 56%, hsl(0 0% 100% / 0.14) 100%);
+  --lg-shadow: 0 20px 50px -26px hsl(0 0% 0% / 0.42), 0 2px 8px -4px hsl(0 0% 0% / 0.14);
+}
+html[data-skin="glass"].dark {
+  --lg-highlight: hsl(0 0% 100% / 0.2);
+  --lg-rim: hsl(0 0% 100% / 0.2);
+  --lg-surface: hsl(0 0% 12% / 0.44);
+  --lg-surface-strong: hsl(0 0% 12% / 0.68);
+  --lg-sheen: linear-gradient(140deg, hsl(0 0% 100% / 0.14) 0%, hsl(0 0% 100% / 0.04) 30%, hsl(0 0% 100% / 0) 56%, hsl(0 0% 100% / 0.07) 100%);
+  --lg-shadow: 0 22px 54px -26px hsl(0 0% 0% / 0.8), 0 2px 8px -4px hsl(0 0% 0% / 0.5);
+}
+
+/* ---------- 1. 液态玻璃环境底：低速流动的柔光斑，让折射有内容可折 ---------- */
+html[data-skin="glass"] .ink-backdrop { background-color: hsl(220 14% 93%); }
+html[data-skin="glass"] .ink-backdrop > div:first-child {
+  background-image:
+    radial-gradient(42% 38% at 16% 20%, hsl(8 62% 66% / 0.38), transparent 72%),
+    radial-gradient(46% 42% at 84% 16%, hsl(212 38% 72% / 0.44), transparent 74%),
+    radial-gradient(52% 46% at 74% 84%, hsl(38 52% 74% / 0.42), transparent 72%),
+    radial-gradient(44% 42% at 24% 82%, hsl(168 28% 68% / 0.32), transparent 74%) !important;
+  background-size: 160% 160% !important;
+  background-position: 0% 0% !important;
+  animation: lg-ambient 28s ease-in-out infinite alternate;
+}
+html[data-skin="glass"] .ink-backdrop > div:nth-child(2) {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.2) 0%, hsl(0 0% 100% / 0) 42%, hsl(0 0% 100% / 0.14) 100%) !important;
+}
+html[data-skin="glass"].dark .ink-backdrop { background-color: hsl(0 0% 6%); }
+html[data-skin="glass"].dark .ink-backdrop > div:first-child {
+  background-image:
+    radial-gradient(42% 38% at 16% 20%, hsl(8 46% 40% / 0.4), transparent 72%),
+    radial-gradient(46% 42% at 84% 16%, hsl(212 28% 42% / 0.42), transparent 74%),
+    radial-gradient(52% 46% at 74% 84%, hsl(38 38% 42% / 0.3), transparent 72%),
+    radial-gradient(44% 42% at 24% 82%, hsl(168 22% 38% / 0.32), transparent 74%) !important;
+}
+html[data-skin="glass"].dark .ink-backdrop > div:nth-child(2) {
+  background: linear-gradient(180deg, hsl(0 0% 0% / 0.12) 0%, hsl(0 0% 0% / 0) 42%, hsl(0 0% 0% / 0.3) 100%) !important;
+}
+@keyframes lg-ambient {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin="glass"] .ink-backdrop > div:first-child { animation: none; }
+}
+
+/* ---------- 2. LiquidBackdrop 图层：库组件 <LiquidGlass> 作为容器背景 ---------- */
+html[data-skin="glass"] .lg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+html[data-skin="glass"] .lg-layer .lg-surface {
+  border-radius: inherit !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+html[data-skin="glass"] .lg-layer .glass {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: inherit !important;
+  transition: none !important;
+  background-color: hsl(0 0% 100% / 0.18);
+  background-image: none;
+  box-shadow: var(--lg-shadow) !important;
+}
+html[data-skin="glass"].dark .lg-layer .glass { background-color: hsl(0 0% 14% / 0.32); }
+html[data-skin="glass"] .lg-layer .glass > div:last-child { display: none !important; }
+html[data-skin="glass"] .lg-layer > span { border-radius: inherit !important; }
+
+/* 关掉库内 .glass__warp 的 SVG 位移滤镜：Chrome 同时叠加 backdrop-filter 与 filter:url(#svg) 时整块会变灰。
+   保留库的 backdrop-filter 模糊/饱和与高光描边 span，折射边缘用 CSS 色散光环模拟。 */
+html[data-skin="glass"] .glass__warp { filter: none !important; }
+
+/* 液态玻璃表面高光：左上柔光 + 边缘色散（暖/冷双色细线）+ 内发光 */
+html[data-skin="glass"] .lg-layer .glass::after,
+html[data-skin="glass"] .ink-liquid-dock .glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 100% at 14% 0%, hsl(0 0% 100% / 0.46) 0%, hsl(0 0% 100% / 0.08) 38%, transparent 62%),
+    radial-gradient(110% 120% at 90% 100%, hsl(0 0% 100% / 0.2) 0%, transparent 55%);
+  box-shadow:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.66),
+    inset 1.5px 0 0 0 hsl(10 80% 70% / 0.14),
+    inset -1.5px 0 0 0 hsl(205 80% 70% / 0.16),
+    inset 0 -1px 0 0 hsl(0 0% 100% / 0.28),
+    inset 0 0 22px hsl(0 0% 100% / 0.18);
+}
+html[data-skin="glass"].dark .lg-layer .glass::after,
+html[data-skin="glass"].dark .ink-liquid-dock .glass::after {
+  background:
+    radial-gradient(120% 100% at 14% 0%, hsl(0 0% 100% / 0.16) 0%, transparent 52%),
+    radial-gradient(110% 120% at 90% 100%, hsl(0 0% 100% / 0.08) 0%, transparent 55%);
+  box-shadow:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.24),
+    inset 1.5px 0 0 0 hsl(10 80% 70% / 0.1),
+    inset -1.5px 0 0 0 hsl(205 80% 70% / 0.12),
+    inset 0 -1px 0 0 hsl(0 0% 100% / 0.1),
+    inset 0 0 22px hsl(0 0% 100% / 0.06);
+}
+
+
+/* 容器里的正常内容浮在玻璃层上方 */
+html[data-skin="glass"] :is(.workspace-toolbar, .workspace-batch-bar, .workspace-sidebar, .workspace-image-card, .workspace-mobile-nav, .topbar-actions, .workspace-brand-cluster) > :not(.lg-layer) {
+  position: relative;
+  z-index: 1;
+}
+/* 画廊卡片：只抬高层级，不改动原有定位（figcaption 本身是 absolute，不能被改成 relative） */
+html[data-skin="glass"] figure[data-formation-item] > :not(.lg-layer) {
+  z-index: 1;
+}
+html[data-skin="glass"] figure[data-formation-item] > .progressive-image {
+  position: relative;
+}
+
+/* ---------- 3. 顶栏：整条透明悬浮，品牌 / Dock / 操作区各是一枚胶囊玻璃 ---------- */
+html[data-skin="glass"] .console-shell > .workspace-topbar {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-skin="glass"] .workspace-topbar .workspace-brand-cluster {
+  padding: 0.3rem 0.6rem 0.3rem 0.4rem;
+  border-radius: 999px;
+}
+html[data-skin="glass"] .workspace-topbar .topbar-actions {
+  padding: 0.25rem 0.35rem;
+  border-radius: 999px;
+}
+
+/* ---------- 4. 侧栏 / 工具栏 / 批量条 / 图片卡片：背景交给 LiquidBackdrop，自身透明 ---------- */
+html[data-skin="glass"] .workspace-sidebar {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-skin="glass"] :is(.workspace-toolbar, .workspace-batch-bar) {
+  position: relative;
+  border-radius: 1rem;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-skin="glass"] .workspace-mobile-nav {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-skin="glass"] .workspace-image-card {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-skin="glass"] figure[data-formation-item] {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-skin="glass"] figure[data-formation-item]:hover {
+  border-color: var(--lg-rim) !important;
+}
+html[data-skin="glass"] .workspace-image-meta {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-top-color: hsl(0 0% 100% / 0.5) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-skin="glass"].dark .workspace-image-meta { border-top-color: hsl(0 0% 100% / 0.14) !important; }
+
+/* ---------- 5. 普通内容卡片（统计面板 / 设置等）：同材质 CSS 玻璃 ---------- */
+html[data-skin="glass"] .console-shell [data-slot="card"],
+html[data-skin="glass"] .console-shell [class~="bg-card"],
+html[data-skin="glass"] .console-shell [class~="bg-card/70"] {
+  background-color: var(--lg-surface);
+  background-image: var(--lg-sheen);
+  border-color: var(--lg-rim);
+  box-shadow: inset 0 1px 0 var(--lg-highlight), inset 0 -1px 0 hsl(0 0% 100% / 0.14), var(--lg-shadow);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+
+/* ---------- 6. 弹层：对话框 / 下拉 / 弹窗 ---------- */
+html[data-skin="glass"] [data-slot="dialog-content"],
+html[data-skin="glass"] [data-slot="dropdown-menu-content"],
+html[data-skin="glass"] [data-slot="select-content"] {
+  background-color: var(--lg-surface-strong);
+  background-image: var(--lg-sheen);
+  border-color: var(--lg-rim);
+  box-shadow: inset 0 1px 0 var(--lg-highlight), inset 0 -1px 0 hsl(0 0% 100% / 0.16), 0 24px 64px -24px hsl(0 0% 0% / 0.5);
+  backdrop-filter: blur(26px) saturate(150%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+}
+
+/* ---------- 7. 按钮与输入控件：与库一致的湿润高光 / 玻璃凹槽 ---------- */
+html[data-skin="glass"] .console-shell [data-slot="button"] {
+  text-shadow: 0 1px 0 hsl(0 0% 100% / 0.18);
+}
+html[data-skin="glass"] .console-shell [data-slot="button"][class*="bg-primary"],
+html[data-skin="glass"] .console-shell [data-slot="button"][class*="bg-destructive"],
+html[data-skin="glass"] .console-shell [data-slot="button"][class*="bg-secondary"] {
+  background-image: linear-gradient(180deg, hsl(0 0% 100% / 0.22) 0%, hsl(0 0% 100% / 0) 52%);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.35), inset 0 -1px 0 hsl(0 0% 0% / 0.12), 0 8px 20px -14px hsl(0 0% 0% / 0.55);
+}
+html[data-skin="glass"] .console-shell [data-slot="button"][class*="bg-transparent"],
+html[data-skin="glass"] .console-shell [data-slot="button"][class*="from-"],
+html[data-skin="glass"] .console-shell [data-slot="button"].bg-muted\/40,
+html[data-skin="glass"] .console-shell [data-slot="button"][class*="bg-muted/40"] {
+  background-color: var(--lg-surface) !important;
+  background-image: var(--lg-sheen);
+  border-color: var(--lg-rim) !important;
+  box-shadow: inset 0 1px 0 var(--lg-highlight), 0 6px 16px -12px hsl(0 0% 0% / 0.35);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+html[data-skin="glass"] .console-shell [data-slot="button"][class*="hover:bg-accent"]:hover,
+html[data-skin="glass"] .console-shell [data-slot="button"][class*="hover:bg-stone-800"]:hover {
+  background-color: var(--lg-surface-strong) !important;
+  background-image: var(--lg-sheen);
+}
+html[data-skin="glass"] .console-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  background-color: hsl(var(--background) / 0.42);
+  border-color: var(--lg-rim);
+  box-shadow: inset 0 1px 2px hsl(0 0% 0% / 0.12), inset 0 -1px 0 hsl(0 0% 100% / 0.4);
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+}
+html[data-skin="glass"] .console-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):focus-visible {
+  border-color: hsl(var(--seal) / 0.6);
+  box-shadow: 0 0 0 3px hsl(var(--seal) / 0.16), inset 0 1px 2px hsl(0 0% 0% / 0.1);
+}
+
+/* ---------- 8. 文字：标题与品牌字样加玻璃浮雕高光，正文保持墨色对比度 ---------- */
+html[data-skin="glass"] .workspace-page :is(h1, h2) {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: hsl(var(--foreground));
+  text-shadow: 0 1px 0 var(--lg-highlight), 0 12px 28px hsl(0 0% 0% / 0.16);
+}
+html[data-skin="glass"] .workspace-page h3 {
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 0 var(--lg-highlight);
+}
+html[data-skin="glass"] .workspace-topbar .workspace-brand > span:last-child,
+html[data-skin="glass"] .workspace-toolbar-label {
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 0 hsl(0 0% 100% / 0.7);
+}
+html[data-skin="glass"] .workspace-sidebar > div:first-child > div > div:first-child {
+  letter-spacing: 0.18em;
+  text-shadow: 0 1px 0 hsl(0 0% 100% / 0.55);
+}
+html[data-skin="glass"] .workspace-sidebar nav a[aria-current="page"] {
+  text-shadow: 0 1px 0 hsl(0 0% 100% / 0.6);
+}
+
+/* ---------- 9. 顶栏 Dock：交互式 <LiquidGlass>（位移折射 + 色散 + 鼠标跟随弹性位移） ---------- */
+html[data-skin="glass"] .workspace-dock-wrap {
+  top: 0;
+  bottom: 0;
+  width: clamp(280px, 26vw, 420px);
+}
+html[data-skin="glass"] .ink-liquid-dock {
+  transition: none !important;
+}
+/* 快捷导航背景保持透明（按用户要求），只保留库的折射/模糊与高光描边 */
+html[data-skin="glass"] .ink-liquid-dock .glass {
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 1px solid var(--lg-rim);
+  box-shadow: inset 0 1px 0 var(--lg-highlight), inset 0 -1px 0 hsl(0 0% 100% / 0.18), 0 16px 36px -24px hsl(0 0% 0% / 0.5) !important;
+}
+/* 中和库内层写死的 20px 白字样式，让导航沿用主题字体 */
+html[data-skin="glass"] .ink-liquid-dock .glass > div:last-child {
+  color: hsl(var(--foreground)) !important;
+  font: inherit !important;
+  text-shadow: none !important;
+}
+html[data-skin="glass"] .ink-liquid-dock .glass-dock {
+  font-family: inherit !important;
+  font-size: 0.82rem !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  color: hsl(var(--foreground)) !important;
+  gap: 0.35rem !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  height: auto !important;
+}
+html[data-skin="glass"] .ink-liquid-dock .glass-dock a {
+  color: hsl(var(--muted-foreground)) !important;
+  text-shadow: none !important;
+  height: 2.2rem;
+}
+html[data-skin="glass"] .ink-liquid-dock .glass-dock a:hover,
+html[data-skin="glass"] .ink-liquid-dock .glass-dock a[aria-current="page"] {
+  color: hsl(var(--seal)) !important;
+  background: hsl(var(--seal) / 0.14);
+}
+
+/* ===================================================================
+   水墨新版 / 液态玻璃 · 去 AI 味 UI 优化（de-ai-ui 四步：间距 → 降噪 → 图标 → 字体文案）
+   参考 https://github.com/tinydesign-wq/chris-skills ：
+   8px 间距栅格、中性底色阶梯 + 单主色（朱砂）90/8/2、克制圆角、统一 1.5px 线性图标、等宽数字。
+   全部限定在两个新皮肤下，默认水墨完全不受影响。
+   =================================================================== */
+/* 仅浅色模式覆盖表面变量；深色沿用 .dark 的中性暗阶（:not(.dark) 避免盖过 .dark） */
+:is(html[data-skin="ink2"]:not(.dark), html[data-skin="glass"]:not(.dark)) {
+  /* 中性表面阶梯：收掉底色暖黄偏色，只靠 2 档明度差拉开层级 */
+  --background: 40 8% 97.5%;
+  --card: 40 4% 99.5%;
+  --popover: 40 4% 99.5%;
+  --secondary: 40 6% 94%;
+  --muted: 40 6% 94%;
+  --accent: 40 6% 94%;
+  --border: 40 5% 89%;
+  --input: 40 5% 89%;
+}
+:is(html[data-skin="ink2"], html[data-skin="glass"]) body {
+  font-family: "Plus Jakarta Sans", "Inter", "MiSans", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Step 1 · 统一 8px 间距节奏与对称留白 */
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-layout { padding: 1.5rem; gap: 1.5rem; }
+@media (max-width: 1023px) {
+  :is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-layout { padding: 1rem; gap: 1rem; }
+}
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-toolbar { padding: 1rem; gap: 1rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-batch-bar { padding: 0.5rem 1rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-grid { gap: 0.75rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-image-meta { padding: 0.5rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar { border-radius: 1.25rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-sidebar > div:first-child { padding: 1rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-brand { gap: 0.5rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-brand-mark {
+  width: 2.25rem; height: 2.25rem; border-radius: 0.75rem;
+  box-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.18);
+}
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-doc-link {
+  gap: 0.25rem; padding: 0.25rem 0.5rem; border-radius: 0.5rem;
+  border-color: hsl(var(--border) / 0.8);
+}
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-toolbar-label { gap: 0.5rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar .glass-dock { padding: 0.25rem; gap: 0.25rem; }
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-topbar .glass-dock a { padding: 0 0.5rem; gap: 0.375rem; }
+
+/* 视觉降噪：图片信息条小标签保留各自原有配色（本地蓝 / 桶橙 / 画廊绿 / 公开蓝 / 大小青） */
+
+/* Step 3 · 全站线性图标统一 1.5px 线宽（含弹窗、灯箱等 Portal 内容） */
+:is(html[data-skin="ink2"], html[data-skin="glass"]) svg.lucide { stroke-width: 1.5; }
+
+/* Step 4 · 字体排版：标题字重/行高收敛，全部数字启用等宽数字 */
+:is(html[data-skin="ink2"], html[data-skin="glass"]) .workspace-page :is(h1, h2) {
+  font-weight: 600; letter-spacing: -0.01em; line-height: 1.3;
+}
+:is(html[data-skin="ink2"], html[data-skin="glass"]) :is(.console-shell, [data-slot="dialog-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"], [role="dialog"]) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ===================================================================
+   水墨（默认皮肤）· 去 AI 味 UI 优化（de-ai-ui 四步：间距 → 降噪 → 图标 → 字体文案）
+   参考 https://github.com/tinydesign-wq/chris-skills ：
+   沿用宣纸 + 墨色 + 朱砂的原有气质，只做 8px 栅格、中性提纯、单主色纪律、1.5px 线性图标与等宽数字；
+   水墨新版与液态玻璃不受影响。
+   =================================================================== */
+/* 仅浅色模式覆盖表面变量；深色沿用 .dark 的中性暗阶（:not(.dark) 避免盖过 .dark） */
+html[data-skin="ink"]:not(.dark) {
+  /* 中性表面阶梯：收掉纸面偏黄，保留一点暖调的水墨纸感 */
+  --background: 40 12% 97%;
+  --card: 40 8% 99%;
+  --popover: 40 8% 99%;
+  --secondary: 40 8% 93.5%;
+  --muted: 40 8% 93.5%;
+  --accent: 40 8% 93.5%;
+  --border: 40 6% 88%;
+  --input: 40 6% 88%;
+}
+html[data-skin="ink"] body {
+  font-family: "Plus Jakarta Sans", "Inter", "MiSans", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Step 1 · 统一 8px 间距节奏（批量条 8×16、卡片信息条 8、侧栏内边距 16、品牌区间距 8） */
+html[data-skin="ink"] .workspace-batch-bar { padding: 0.5rem 1rem; gap: 0.5rem; border-radius: 1rem; }
+html[data-skin="ink"] .workspace-toolbar { gap: 0.75rem 1rem; }
+html[data-skin="ink"] .workspace-image-meta { padding: 0.5rem 0.25rem; gap: 0.25rem; }
+/* 水墨：信息条同样常驻文件名，点重命名直接在该行原位编辑（与新版两皮肤一致） */
+html[data-skin="ink"] .workspace-image-meta { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; }
+html[data-skin="ink"] .workspace-image-meta > .workspace-image-name {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 0 0.15rem 0.3rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+html[data-skin="ink"] .workspace-image-meta > .workspace-image-rename {
+  grid-column: 1 / -1;
+  width: 100% !important;
+  min-width: 0;
+  padding: 0 0.15rem 0.3rem !important;
+}
+html[data-skin="ink"] .workspace-sidebar > div:first-child { padding: 1rem; }
+html[data-skin="ink"] .workspace-brand { gap: 0.5rem; }
+
+/* Step 2 · 视觉降噪：顶栏收成中性近黑并弱化分割线；卡片 / 批量条描边降一档 */
+html[data-skin="ink"] .console-shell > .workspace-topbar {
+  background-color: hsl(0 0% 8%);
+  border-bottom-color: hsl(0 0% 100% / 0.06);
+}
+html[data-skin="ink"] .workspace-image-card,
+html[data-skin="ink"] .workspace-batch-bar {
+  border-color: hsl(var(--border) / 0.7);
+}
+/* 图片信息条小标签保留各自原有配色；仅收敛字号并禁止换行，保证六列下 24.5 MB 等文字单行 */
+html[data-skin="ink"] .workspace-image-meta > :not(.workspace-image-name):not(.workspace-image-rename) {
+  font-size: 0.6rem;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+/* 深色水墨：压暗背景水墨图，避免底图透出把页面洗成中灰、拉低浅色文字对比度 */
+html[data-skin="ink"].dark .ink-backdrop > div:first-child { opacity: 0.5; }
+html[data-skin="ink"].dark .ink-backdrop > div:nth-child(2) {
+  background: linear-gradient(180deg, hsl(0 0% 0% / 0.74) 0%, hsl(0 0% 0% / 0.62) 45%, hsl(0 0% 0% / 0.82) 100%) !important;
+}
+
+/* Step 3 · 全站线性图标统一 1.5px 线宽（含弹窗、灯箱等 Portal 内容） */
+html[data-skin="ink"] svg.lucide { stroke-width: 1.5; }
+
+/* Step 4 · 字体排版：宋体标题保持水墨卷轴气质，字重/字距/行高收敛；数字统一等宽 */
+html[data-skin="ink"] .workspace-page :is(h1, h2) {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+html[data-skin="ink"] :is(.console-shell, [data-slot="dialog-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"], [role="dialog"]) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+

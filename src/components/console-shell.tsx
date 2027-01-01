@@ -6,6 +6,7 @@ import { SideNav } from "@/components/side-nav";
 import { StorageCards } from "@/components/storage-cards";
 import { InkBackdrop } from "@/components/ink-theme";
 import { ConsoleMotion } from "@/components/console-motion";
+import { LiquidBackdrop } from "@/components/liquid-glass-ui";
 
 // icon 为字符串名，由 SideNav 客户端组件映射（图标组件不能跨 RSC 边界传递）
 const MY_GROUPS: NavGroup[] = [
@@ -55,10 +56,19 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
     <div className="console-shell">
       <ConsoleMotion />
       <InkBackdrop />
-      <ConsoleTopBar siteName={settings.siteName} user={{ name: user.name, role: user.role, avatarUrl: user.avatarUrl }} navGroups={navGroups} />
+      <ConsoleTopBar siteName={settings.siteName} user={{ name: user.name, role: user.role, avatarUrl: user.avatarUrl }} navGroups={navGroups} defaultSkin={settings.defaultSkin} />
       <div className="workspace-layout flex">
         {/* 桌面侧栏：通栏贴边，分组导航 + 底部容量（水墨新版下为悬浮毛玻璃侧栏，见 globals.css） */}
         <aside className="workspace-sidebar sticky top-12 hidden h-[calc(100vh-3rem)] w-52 shrink-0 flex-col border-r border-foreground/10 bg-background/55 backdrop-blur-md md:flex">
+          {/* 液态玻璃皮肤：整块侧栏由 rdev/liquid-glass-react 渲染成真实液态玻璃面板（其他皮肤不渲染） */}
+          <LiquidBackdrop
+            className="lg-sidebar"
+            cornerRadius={20}
+            displacementScale={26}
+            blurAmount={0.24}
+            saturation={155}
+            aberrationIntensity={1.4}
+          />
           <div className="flex-1 space-y-4 overflow-y-auto p-3">
             {navGroups.map((group) => (
               <div key={group.label}>
@@ -77,7 +87,8 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
         <main className="workspace-main min-w-0 flex-1 p-4 md:p-6">
           <div className="mx-auto max-w-7xl xl:max-w-screen-2xl">
             {/* 小屏导航：横向滚动条（桌面端显示侧栏） */}
-            <div className="mb-4 rounded-xl border border-foreground/10 bg-background/55 p-2 backdrop-blur-md md:hidden">
+            <div className="workspace-mobile-nav relative mb-4 rounded-xl border border-foreground/10 bg-background/55 p-2 backdrop-blur-md md:hidden">
+              <LiquidBackdrop cornerRadius={12} displacementScale={14} blurAmount={0.2} aberrationIntensity={1} />
               <SideNav items={flatItems} horizontal />
             </div>
             <div className="workspace-page">{children}</div>

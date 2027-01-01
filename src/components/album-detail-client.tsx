@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/input";
 import { AlbumFormDialog } from "@/components/album-form-dialog";
 import { EmptyState } from "@/components/image-grid";
 import { VisibilityBadge } from "@/components/image-actions";
+import { InlineRenameInput } from "@/components/image-rename";
 import { Lightbox } from "@/components/lightbox";
 import { Pager } from "@/components/pager";
 import { useCursorPager } from "@/lib/use-cursor-pager";
@@ -74,6 +75,8 @@ export function AlbumDetailClient({
   const [moveOpen, setMoveOpen] = useState(false);
   const [albums, setAlbums] = useState<{ id: string; name: string }[]>([]);
   const [targetAlbum, setTargetAlbum] = useState("");
+  // 重命名弹窗：当前正在改名的图片
+  const [renameFor, setRenameFor] = useState<{ id: string; filename: string } | null>(null);
 
   function toggle(id: string) {
     setSelected((s) => {
@@ -210,7 +213,7 @@ export function AlbumDetailClient({
           {/* 按年分类：年份取自当前相册里的照片，选某一年就只看那一年的照片 */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground">年份</span>
-            <Select value={year} onChange={(e) => setYear(e.target.value)} className="h-8 w-28 text-xs" title="按年份筛选">
+            <Select id="album-year" name="year" value={year} onChange={(e) => setYear(e.target.value)} className="h-8 w-28 text-xs" title="按年份筛选">
               <option value="">全部年份</option>
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -225,6 +228,7 @@ export function AlbumDetailClient({
             <label className="flex cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground" title="勾选选中本页全部图片，取消勾选清除本页选中">
               <input
                 type="checkbox"
+                name="select-all"
                 className="h-3.5 w-3.5"
                 checked={items.length > 0 && items.every((i) => selected.has(i.id))}
                 onChange={(e) => {
@@ -358,6 +362,8 @@ export function AlbumDetailClient({
                   <img
                     src={img.thumbUrl}
                     alt={img.filename}
+                    width={400}
+                    height={400}
                     loading="lazy"
                     className="aspect-square w-full cursor-pointer bg-muted object-cover"
                     onClick={() => toggle(img.id)}
@@ -390,15 +396,28 @@ export function AlbumDetailClient({
                     selected.has(img.id) || selected.size > 0 ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                   }`}
                 >
-                  <input type="checkbox" className="h-4 w-4 accent-current" checked={selected.has(img.id)} onChange={() => toggle(img.id)} />
+                  <input type="checkbox" name={`pick-${img.id}`} className="h-4 w-4 accent-current" checked={selected.has(img.id)} onChange={() => toggle(img.id)} />
                 </label>
                 {img.id === coverId && (
                   <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white">
                     <ImageIcon className="h-3 w-3" /> 封面
                   </span>
                 )}
-                {/* hover 操作：设为封面 / 移出相册 */}
+                {/* hover 操作：重命名 / 设为封面 / 移出相册 */}
                 <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  <button
+                    type="button"
+                    aria-label="重命名"
+                    title="重命名"
+                    disabled={batching}
+                    className="rounded-md bg-black/60 p-1.5 text-white hover:bg-black/80 disabled:opacity-50"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRenameFor(img);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
                   {img.id !== coverId && (
                     <button
                       type="button"
@@ -437,6 +456,16 @@ export function AlbumDetailClient({
                     </p>
                   )}
                 </div>
+                {/* 行内重命名：点右上角铅笔后直接在图片底部就地编辑，Enter / 失焦保存，Esc 取消 */}
+                {renameFor?.id === img.id && (
+                  <InlineRenameInput
+                    image={renameFor}
+                    onDone={(saved) => {
+                      setRenameFor(null);
+                      if (saved) loadPage(page);
+                    }}
+                  />
+                )}
               </div>
                 </Fragment>
               );
@@ -482,7 +511,7 @@ export function AlbumDetailClient({
             <DialogTitle>移动到相册</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Select value={targetAlbum} onChange={(e) => setTargetAlbum(e.target.value)}>
+            <Select name="target-album" value={targetAlbum} onChange={(e) => setTargetAlbum(e.target.value)}>
               <option value="">选择相册…</option>
               {albums.map((a) => (
                 <option key={a.id} value={a.id}>

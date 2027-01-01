@@ -80,6 +80,7 @@ export function UsersDirectory({
         <div className="relative mb-3 max-w-xs">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
+            name="search-users"
             value={query}
             onChange={(e) => setInternalQuery(e.target.value)}
             placeholder="搜索用户名"
