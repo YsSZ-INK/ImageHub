@@ -39,7 +39,7 @@ export default async function UserImagesPage({ params }: { params: Promise<{ use
     );
   }
 
-  const { items, nextCursor } = await listImages({
+  const { items, nextCursor, total } = await listImages({
     viewer,
     scope: "user",
     username: target.name,
@@ -54,6 +54,7 @@ export default async function UserImagesPage({ params }: { params: Promise<{ use
       <GalleryView
         initialItems={items}
         initialCursor={nextCursor}
+        initialTotal={total}
         query={{ scope: "user", username: target.name }}
         emptyTitle="TA 还没有已发布的图片"
       />

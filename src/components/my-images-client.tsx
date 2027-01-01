@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, FolderPlus, Trash2, X, Link2, UploadCloud, ChevronDown, ZoomIn, Play, Images, ImageOff, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,13 +47,33 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
   // 画廊筛选：in 已入画廊（公开且已过审）/ out 未入；相册筛选：none 未归类，其余为相册 id，空 = 全部
   const [gallery, setGallery] = useState("");
   const [album, setAlbum] = useState("");
+  // 按年分类：空 = 全部年份；years 为当前筛选范围内可选的年份（服务端按最早/最晚照片推出）
+  const [year, setYear] = useState("");
+  const [years, setYears] = useState<number[]>([]);
   // 游标分页：翻页/跳页逻辑统一在 hook 内
   const { items, page, hasNext, loading, loadPage, gotoPage, totalPages, total } = useCursorPager({
     scope: "mine",
     ...(storage ? { storage } : {}),
     ...(gallery ? { gallery } : {}),
     ...(album ? { albumId: album } : {}),
+    ...(year ? { year } : {}),
   });
+  // 年份选项跟随当前位置 / 画廊 / 相册筛选变化重新取；选中的年份不存在时自动清空，避免筛出空列表
+  useEffect(() => {
+    const sp = new URLSearchParams({ scope: "mine" });
+    if (storage) sp.set("storage", storage);
+    if (gallery) sp.set("gallery", gallery);
+    if (album) sp.set("albumId", album);
+    fetch(`/api/images/years?${sp}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (!json.ok) return;
+        const list: number[] = json.data.years ?? [];
+        setYears(list);
+        setYear((v) => (v && !list.includes(Number(v)) ? "" : v));
+      })
+      .catch(() => {});
+  }, [storage, gallery, album]);
   // 徽标文案：自定义槽位名优先（与筛选按钮一致），回退默认「R2 一/二/…」
   const labelOf = (m: string) => storages.find((s) => s.marker === m)?.label ?? markerLabel(m);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -109,13 +129,14 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
     await runBatch("delete");
   }
 
-  // 跨页全选：拉取当前筛选（存储位置 / 画廊 / 相册）下全部图片 id（含未加载页）
+  // 跨页全选：拉取当前筛选（存储位置 / 画廊 / 相册 / 年份）下全部图片 id（含未加载页）
   async function selectAll() {
     try {
       const sp = new URLSearchParams();
       if (storage) sp.set("storage", storage);
       if (gallery) sp.set("gallery", gallery);
       if (album) sp.set("albumId", album);
+      if (year) sp.set("year", year);
       const res = await fetch(`/api/images/ids${sp.size ? `?${sp}` : ""}`);
       const json = await res.json();
       if (json.ok) {
@@ -135,6 +156,8 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
 
   // 全选/取消全选合一：选中数达到当前筛选总数即视为已全选，按钮在两种状态间切换
   const allPicked = selected.size > 0 && total != null && selected.size >= total;
+  // 按年分类：当前页出现多个年份时才插年份标题（只看某一年时无需重复提示）
+  const showYearHeaders = !year && new Set(items.map((i) => new Date(i.createdAt).getFullYear())).size > 1;
 
   return (
     <div className="flex min-h-[calc(100vh-6rem)] flex-col space-y-4">
@@ -183,6 +206,14 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
           ))}
         </div>
         <div className="flex items-center gap-2">
+          <Select value={year} onChange={(e) => setYear(e.target.value)} className="h-8 w-28 text-xs" title="按年份筛选">
+            <option value="">全部年份</option>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y} 年
+              </option>
+            ))}
+          </Select>
           <Select value={album} onChange={(e) => setAlbum(e.target.value)} className="h-8 w-40 text-xs">
             <option value="">全部相册</option>
             {albums.map((a) => (
@@ -198,15 +229,8 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
         </div>
       </div>
       {items.length === 0 && !loading ? (
-        <>
-          {/* 上传入口：按钮弹出上传界面 */}
-          <div className="flex justify-end">
-            <Button size="sm" onClick={() => setUploadOpen(true)}>
-              <UploadCloud className="h-4 w-4" /> 上传图片 / 视频
-            </Button>
-          </div>
-          <EmptyState title={storage ? `${labelOf(storage)}还没有图片` : "还没有图片"} description={storage ? "换个位置看看，或上传新图片" : "去上传你的第一张图片吧"} />
-        </>
+        // 空状态不再放第二个上传按钮：右上角工具栏的「上传图片 / 视频」一直可用
+        <EmptyState title={storage ? `${labelOf(storage)}还没有图片` : "还没有图片"} description={storage ? "换个位置看看，或上传新图片" : "去上传你的第一张图片吧"} />
       ) : (
         <>
           {/* 选中与批量操作合成一条：默认只有勾选 / 全选，选中后才展开批量按钮 */}
@@ -309,10 +333,23 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
             </Button>
           </div>
 
-          {/* 带复选框的网格 */}
+          {/* 带复选框的网格（同一页出现多个年份时按年份分段） */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-            {items.map((img, idx) => (
-              <div key={img.id} className="group overflow-hidden rounded-lg border border-border">
+            {items.map((img, idx) => {
+              const y = new Date(img.createdAt).getFullYear();
+              const firstOfYear = idx === 0 || new Date(items[idx - 1].createdAt).getFullYear() !== y;
+              return (
+                <Fragment key={img.id}>
+                  {firstOfYear && showYearHeaders && (
+                    <div className="col-span-full flex items-center gap-2 pt-1">
+                      <span className="text-sm font-semibold">{y} 年</span>
+                      <span className="text-xs text-muted-foreground">
+                        {items.filter((i) => new Date(i.createdAt).getFullYear() === y).length} 张
+                      </span>
+                      <span className="h-px flex-1 bg-border" />
+                    </div>
+                  )}
+                  <div className="group overflow-hidden rounded-lg border border-border">
                 <div className="relative">
                 {img.kind === "video" ? (
                   <video
@@ -454,12 +491,21 @@ export function MyImagesClient({ albums, storages }: { albums: { id: string; nam
                 </span>
               </div>
             </div>
-          ))}
+                </Fragment>
+              );
+            })}
           </div>
 
-          {/* 翻页：贴底显示（支持输入页码跳转，显示总页数） */}
+          {/* 翻页：贴底显示（支持输入页码跳转，显示总页数）；总张数排在「下一页」右侧同一行 */}
           <div className="mt-auto">
-            <Pager page={page} hasNext={hasNext} totalPages={totalPages} disabled={loading} onGo={gotoPage} />
+            <Pager
+              page={page}
+              hasNext={hasNext}
+              totalPages={totalPages}
+              disabled={loading}
+              onGo={gotoPage}
+              summary={`共 ${total ?? items.length} 张图片`}
+            />
           </div>
         </>
       )}

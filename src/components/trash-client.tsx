@@ -124,8 +124,19 @@ export function TrashClient() {
             ))}
           </div>
 
-          {/* 翻页：支持输入页码跳转 */}
-          {(page > 1 || hasNext) && <Pager page={page} hasNext={hasNext} disabled={loading} onGo={gotoPage} />}
+          {/* 翻页：支持输入页码跳转；有翻页条时总张数排在「下一页」右侧同一行 */}
+          {(page > 1 || hasNext) ? (
+            <Pager
+              page={page}
+              hasNext={hasNext}
+              disabled={loading}
+              onGo={gotoPage}
+              summary={`共 ${total ?? items.length} 张图片`}
+            />
+          ) : (
+            // 只有一页时没有翻页条，总数单独右对齐显示（字号与翻页行一致）
+            <p className="pb-1 text-right text-xs text-muted-foreground">共 {total ?? items.length} 张图片</p>
+          )}
         </>
       )}
     </div>

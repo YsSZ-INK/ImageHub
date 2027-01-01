@@ -103,11 +103,12 @@ export function AdminLogsClient({ hideHeader }: { hideHeader?: boolean }) {
               <ChevronLeft className="h-4 w-4" /> 上一页
             </Button>
             <span className="text-muted-foreground">
-              第 {page} / {pages} 页 · 共 {total} 条
+              第 {page} / {pages} 页
             </span>
             <Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => load(page + 1)}>
               下一页 <ChevronRight className="h-4 w-4" />
             </Button>
+            <span className="whitespace-nowrap text-muted-foreground">共 {total} 条</span>
           </div>
         )}
       </CardContent>

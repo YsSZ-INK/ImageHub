@@ -139,7 +139,7 @@ export function AdminImagesClient() {
 
       {totalPages > 1 && (
         <div className="mt-auto">
-          <Pager page={page} hasNext={page < totalPages} disabled={loading} onGo={(p) => load(p)} />
+          <Pager page={page} hasNext={page < totalPages} totalPages={totalPages} disabled={loading} onGo={(p) => load(p)} />
         </div>
       )}
     </div>

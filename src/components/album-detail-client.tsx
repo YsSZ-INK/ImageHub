@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Loader2, FolderMinus, FolderPlus, Trash2, X, Pencil, Image as ImageIcon, ChevronLeft, ChevronDown, Images, ImageOff, Play, ZoomIn } from "lucide-react";
@@ -32,19 +32,32 @@ export function AlbumDetailClient({
   album: initialAlbum,
   initialItems,
   initialCursor,
+  initialTotal,
   showUploader,
 }: {
   album: AlbumInfo;
   initialItems: ImageDTO[];
   initialCursor: string | null;
+  initialTotal?: number;
   showUploader?: boolean;
 }) {
   const [album, setAlbum] = useState(initialAlbum);
+  // 按年分类：空 = 全部年份；years 取自当前相册里照片的年份（服务端按最早/最晚推出）
+  const [year, setYear] = useState("");
+  const [years, setYears] = useState<number[]>([]);
   // 与「我的图片」一致：游标翻页（上一页/下一页/跳页），首屏用服务端已渲染的数据
   const { items, page, hasNext, loading, loadPage, gotoPage, totalPages, total } = useCursorPager(
-    { scope: "album", albumId: album.id },
-    { initialItems, initialCursor }
+    { scope: "album", albumId: album.id, ...(year ? { year } : {}) },
+    { initialItems, initialCursor, initialTotal }
   );
+  useEffect(() => {
+    fetch(`/api/images/years?scope=album&albumId=${album.id}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.ok) setYears(json.data.years ?? []);
+      })
+      .catch(() => {});
+  }, [album.id]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [batching, setBatching] = useState(false);
   // 灯箱预览：当前页内索引
@@ -163,6 +176,8 @@ export function AlbumDetailClient({
   }
 
   const coverId = album.coverImageId;
+  // 按年分类：当前页出现多个年份时才插年份标题（只看某一年时无需重复提示）
+  const showYearHeaders = !year && new Set(items.map((i) => new Date(i.createdAt).getFullYear())).size > 1;
 
   return (
     <div className="space-y-4">
@@ -192,6 +207,18 @@ export function AlbumDetailClient({
         <EmptyState title="相册里还没有图片" description="在「我的图片」中批量选择图片并移动到该相册" />
       ) : (
         <>
+          {/* 按年分类：年份取自当前相册里的照片，选某一年就只看那一年的照片 */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">年份</span>
+            <Select value={year} onChange={(e) => setYear(e.target.value)} className="h-8 w-28 text-xs" title="按年份筛选">
+              <option value="">全部年份</option>
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y} 年
+                </option>
+              ))}
+            </Select>
+          </div>
           {/* 选择与批量操作合成一条（与「我的图片」一致）：常驻显示，没有选中时批量按钮为灰态 */}
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-2 py-1.5">
             {/* 选中本页开关 + 已选计数合并为一个控件（与「我的图片」一致） */}
@@ -299,10 +326,23 @@ export function AlbumDetailClient({
             </Button>
           </div>
 
-          {/* 带复选框的网格：视频用 <video> 取首帧并常驻播放键，图片走缩略图 */}
+          {/* 带复选框的网格：视频用 <video> 取首帧并常驻播放键，图片走缩略图；同一页出现多个年份时按年份分段 */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-            {items.map((img, idx) => (
-              <div key={img.id} className="group relative overflow-hidden rounded-lg border border-border">
+            {items.map((img, idx) => {
+              const y = new Date(img.createdAt).getFullYear();
+              const firstOfYear = idx === 0 || new Date(items[idx - 1].createdAt).getFullYear() !== y;
+              return (
+                <Fragment key={img.id}>
+                  {firstOfYear && showYearHeaders && (
+                    <div className="col-span-full flex items-center gap-2 pt-1">
+                      <span className="text-sm font-semibold">{y} 年</span>
+                      <span className="text-xs text-muted-foreground">
+                        {items.filter((i) => new Date(i.createdAt).getFullYear() === y).length} 张
+                      </span>
+                      <span className="h-px flex-1 bg-border" />
+                    </div>
+                  )}
+                  <div className="group relative overflow-hidden rounded-lg border border-border">
                 {img.kind === "video" ? (
                   // 视频没有缩略图：直接播首帧，点击卡片其余区域仍是选中
                   <video
@@ -398,12 +438,21 @@ export function AlbumDetailClient({
                   )}
                 </div>
               </div>
-            ))}
+                </Fragment>
+              );
+            })}
           </div>
 
-          {/* 翻页：与「我的图片」一致的游标分页（上一页 / 下一页 / 输入页码跳转） */}
+          {/* 翻页：与「我的图片」一致的游标分页；总张数排在「下一页」右侧同一行 */}
           <div className="mt-auto">
-            <Pager page={page} hasNext={hasNext} totalPages={totalPages} disabled={loading} onGo={gotoPage} />
+            <Pager
+              page={page}
+              hasNext={hasNext}
+              totalPages={totalPages}
+              disabled={loading}
+              onGo={gotoPage}
+              summary={`共 ${total ?? items.length} 张图片`}
+            />
           </div>
         </>
       )}

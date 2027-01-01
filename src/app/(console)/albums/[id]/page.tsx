@@ -13,7 +13,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ id: stri
 
   try {
     const album = await getAlbumForView(id, viewer);
-    const { items, nextCursor } = await listImages({
+    const { items, nextCursor, total } = await listImages({
       viewer,
       scope: "album",
       albumId: album.id,
@@ -35,6 +35,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ id: stri
         showUploader={album.userId !== viewer.id}
         initialItems={items}
         initialCursor={nextCursor}
+        initialTotal={total}
       />
     ) : (
       <>
@@ -45,7 +46,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ id: stri
         {items.length === 0 ? (
           <EmptyState title="相册里还没有图片" />
         ) : (
-          <GalleryView initialItems={items} initialCursor={nextCursor} query={{ scope: "album", albumId: album.id }} />
+          <GalleryView initialItems={items} initialCursor={nextCursor} initialTotal={total} query={{ scope: "album", albumId: album.id }} />
         )}
       </>
     );

@@ -11,7 +11,7 @@ export default async function UsersDirectoryPage() {
   const first = users.find((u) => u.relation === "canViewThem");
   const firstPage = first
     ? await listImages({ viewer: user, scope: "user", username: first.name })
-    : { items: [], nextCursor: null };
+    : { items: [], nextCursor: null, total: 0 };
 
   return (
     <ExchangeTabs
@@ -19,6 +19,7 @@ export default async function UsersDirectoryPage() {
       initialUser={first ?? null}
       initialItems={firstPage.items}
       initialCursor={firstPage.nextCursor}
+      initialTotal={firstPage.total}
     />
   );
 }

@@ -72,6 +72,7 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
     version: 0,
     thumbUrl: `${i.thumbUrl}?v=0`,
     rawUrl: `${i.rawUrl}?v=0`,
+    ownerId: "",
   }));
 
   // 位置显示名以服务端下发的 markers 为准（R2 / OSS / COS / S3 各用自己的类型名），查不到才退回通用标记名
@@ -388,10 +389,13 @@ export function MigrateClient({ markers, initialStatus }: { markers: MarkerOpt[]
                     if (e.key === "Enter") (e.target as HTMLInputElement).blur();
                   }}
                 />
-                <span>/ {pageCount} 页 · 共 {total} 张</span>
+                <span>/</span>
+                <span>{pageCount} 页</span>
                 <Button variant="outline" size="sm" disabled={page >= pageCount || loading} onClick={() => void load(page + 1, from)}>
                   下一页
                 </Button>
+                {/* 总数排在「下一页」右侧，页码写成「第 X / N 页」 */}
+                <span className="whitespace-nowrap">共 {total} 张</span>
               </div>
             </>
           )}

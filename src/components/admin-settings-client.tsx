@@ -1691,7 +1691,7 @@ export function AdminSettingsClient() {
                               上一页
                             </Button>
                             <span>
-                              {missingPage} / {leftPages} · 共 {leftList.length} 项
+                              第 {missingPage} / {leftPages} 页
                             </span>
                             <Button
                               size="sm"
@@ -1701,6 +1701,7 @@ export function AdminSettingsClient() {
                             >
                               下一页
                             </Button>
+                            <span>共 {leftList.length} 项</span>
                           </div>
                         </>
                       )}
@@ -1786,7 +1787,7 @@ export function AdminSettingsClient() {
                               上一页
                             </Button>
                             <span>
-                              {orphanPage} / {orphanPages} · 共 {orphanList.length} 项
+                              第 {orphanPage} / {orphanPages} 页
                             </span>
                             <Button
                               size="sm"
@@ -1796,6 +1797,7 @@ export function AdminSettingsClient() {
                             >
                               下一页
                             </Button>
+                            <span>共 {orphanList.length} 项</span>
                           </div>
                         </>
                       ) : (
