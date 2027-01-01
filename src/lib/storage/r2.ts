@@ -1,6 +1,7 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import type { Readable } from "stream";
 import type { Storage, PutOptions } from "./index";
+import { nodeReadableToWeb } from "./web-stream";
 import { slotEndpoint } from "@/lib/markers";
 
 /**
@@ -79,7 +80,8 @@ export class R2Storage implements Storage {
     );
     if (!res.Body) throw new Error("存储返回空响应");
     return {
-      body: res.Body.transformToWebStream() as unknown as ReadableStream<Uint8Array>,
+      // 用带保护的桥接：客户端中途断开时不再往已关闭的 controller 写，避免 uncaughtException
+      body: nodeReadableToWeb(res.Body as unknown as Readable),
       length: res.ContentLength ?? endExclusive - start,
     };
   }
@@ -119,7 +121,7 @@ export class R2Storage implements Storage {
                 .send(new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: `bytes=${s}-${e - 1}` }))
                 .then((r) => {
                   if (!r.Body) throw new Error("存储返回空响应");
-                  return r.Body.transformToWebStream() as ReadableStream<Uint8Array>;
+                  return nodeReadableToWeb(r.Body as unknown as Readable);
                 })
             )
           );

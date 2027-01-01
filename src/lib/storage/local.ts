@@ -3,6 +3,7 @@ import { Readable } from "stream";
 import { pipeline } from "stream/promises";
 import path from "path";
 import type { PutOptions, Storage } from "./index";
+import { nodeReadableToWeb } from "./web-stream";
 
 // 存储根目录（备份/还原需要直接访问文件系统）
 export function storageRoot(): string {
@@ -50,7 +51,8 @@ export class LocalStorage implements Storage {
   // 区间流式读取：createReadStream 不整读文件，内存占用恒定
   async getRange(key: string, start: number, endExclusive: number): Promise<{ body: ReadableStream<Uint8Array>; length: number }> {
     const stream = createReadStream(this.resolve(key), { start, end: endExclusive - 1 });
-    return { body: Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>, length: endExclusive - start };
+    // 用带保护的桥接：客户端中途断开时不再往已关闭的 controller 写，避免 uncaughtException
+    return { body: nodeReadableToWeb(stream), length: endExclusive - start };
   }
 
   async delete(key: string): Promise<void> {

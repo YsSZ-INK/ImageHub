@@ -7,6 +7,7 @@ import { pipeline } from "stream/promises";
 import { c as tarCreate, x as tarExtract } from "tar";
 import { prisma } from "@/lib/db";
 import { storageRoot } from "@/lib/storage/local";
+import { nodeReadableToWeb } from "@/lib/storage/web-stream";
 import { AppError } from "@/lib/api";
 
 /**
@@ -269,5 +270,6 @@ async function countFiles(dir: string): Promise<{ total: number }> {
 export function backupDownloadStream(file: string, cleanup: () => Promise<void>): ReadableStream {
   const stream = createReadStream(file);
   void new Promise<void>((resolve) => stream.on("close", resolve)).then(() => cleanup());
-  return Readable.toWeb(stream) as ReadableStream;
+  // 带保护的桥接：下载中途断开时不往已关闭的 controller 写（否则 ERR_INVALID_STATE 冒到进程层）
+  return nodeReadableToWeb(stream);
 }
