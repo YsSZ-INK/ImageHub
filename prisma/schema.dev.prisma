@@ -36,6 +36,24 @@ model User {
   sentAccessRequests     ImageAccessRequest[] @relation("accessRequestsSent")
   receivedAccessRequests ImageAccessRequest[] @relation("accessRequestsReceived")
   commentReplyTargets    PostComment[]        @relation("CommentReplyTarget")
+  notifications          Notification[]
+}
+
+// 站内通知（顶栏铃铛）：与生产 schema 保持一致
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, createdAt])
 }
 
 model Image {

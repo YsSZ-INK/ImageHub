@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/api";
 import { logActivity } from "@/server/audit.service";
 import { notifyUserById } from "@/lib/mailer";
+import { createNotification } from "@/server/notification.service";
 import type { Viewer } from "@/server/image.service";
 
 /**
@@ -89,7 +90,7 @@ export async function requestAccess(viewer: Viewer, targetId: string) {
   return { status: "PENDING" };
 }
 
-// 申请邮件：通知被申请人到「交换图片 → 图片访问」审批（失败不影响主流程）
+// 申请提醒：邮件 + 站内通知，提醒被申请人到「交换图片 → 图片访问」审批（失败不影响主流程）
 async function notifyAccessRequested(requesterId: string, ownerId: string) {
   try {
     const requester = await prisma.user.findUnique({ where: { id: requesterId }, select: { name: true } });
@@ -98,6 +99,13 @@ async function notifyAccessRequested(requesterId: string, ownerId: string) {
       "【ImageHub】新的图片查看申请",
       `${requester?.name ?? "有用户"} 申请查看你的图片。\n请到「交换图片 → 图片访问」页签审批。`
     );
+    await createNotification({
+      userId: ownerId,
+      type: "access_request",
+      title: "有人申请查看你的图片",
+      body: `${requester?.name ?? "有用户"} 申请查看你的图片，去「交换图片」审批`,
+      link: "/users?action=access",
+    });
   } catch (e) {
     console.error("[mail] 查看申请通知失败:", e);
   }
@@ -153,6 +161,15 @@ export async function respondAccess(viewer: Viewer, requestId: string, action: "
     if (req.status !== "APPROVED") throw new AppError("仅已授权的记录可撤销", 400);
     await prisma.imageAccessRequest.delete({ where: { id: requestId } });
     await logActivity(viewer.id, "access", `撤销了 ${who} 的浏览权限`);
+    // 站内通知：告诉对方授权已被撤销（之前可浏览的私有图片会重新变为不可见）
+    const owner = await prisma.user.findUnique({ where: { id: viewer.id }, select: { name: true } });
+    await createNotification({
+      userId: req.requesterId,
+      type: "access_result",
+      title: "浏览授权已被撤销",
+      body: `${owner?.name ?? "对方"} 撤销了你查看其图片的授权`,
+      link: "/users?action=access",
+    });
     return { status: "REVOKED" };
   }
   if (req.status !== "PENDING") throw new AppError("该申请已处理", 400);
@@ -161,5 +178,17 @@ export async function respondAccess(viewer: Viewer, requestId: string, action: "
     data: { status: action === "approve" ? "APPROVED" : "REJECTED", respondedAt: new Date() },
   });
   await logActivity(viewer.id, "access", action === "approve" ? `同意了 ${who} 的查看申请` : `拒绝了 ${who} 的查看申请`);
+  // 站内通知：把审批结果告诉申请人（谁同意的 / 谁拒绝的）
+  const me = await prisma.user.findUnique({ where: { id: viewer.id }, select: { name: true } });
+  await createNotification({
+    userId: req.requesterId,
+    type: "access_result",
+    title: action === "approve" ? "查看申请已通过" : "查看申请被拒绝",
+    body:
+      action === "approve"
+        ? `${me?.name ?? "对方"} 已同意你查看其图片`
+        : `${me?.name ?? "对方"} 拒绝了你的查看申请`,
+    link: "/users",
+  });
   return { status: updated.status };
 }

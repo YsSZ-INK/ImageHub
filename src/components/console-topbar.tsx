@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AvatarFallbackIcon } from "@/components/avatar";
+import { NotificationBell } from "@/components/notification-bell";
 
 export type NavGroup = {
   label: string;
@@ -70,6 +71,8 @@ export function ConsoleTopBar({ siteName, user, navGroups }: Props) {
         <div className="flex items-center gap-1">
           <SkinSwitcher />
           <ThemeToggle />
+          {/* 通知铃铛：贴在头像左侧，未读数红点实时显示 */}
+          <NotificationBell />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-2 text-stone-50 hover:bg-stone-800 hover:text-stone-50">

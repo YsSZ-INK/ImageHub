@@ -374,7 +374,10 @@ function PostCard({
   const n = post.images.length;
   const [commentCount, setCommentCount] = useState(post.commentCount);
   return (
-    <article className="rounded-xl border border-foreground/10 bg-background/55 p-4 backdrop-blur-md">
+    <article
+      id={`post-${post.id}`}
+      className="scroll-mt-16 rounded-xl border border-foreground/10 bg-background/55 p-4 backdrop-blur-md"
+    >
       <div className="flex gap-3">
         <AvatarFallbackIcon name={post.author.name} url={post.author.avatarUrl} size={40} />
         <div className="min-w-0 flex-1">

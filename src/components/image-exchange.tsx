@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ImageGrid, EmptyState, GridSkeleton } from "@/components/image-grid";
 import { Pager } from "@/components/pager";
 import { UsersDirectory } from "@/components/users-directory";
@@ -22,13 +23,17 @@ export function ExchangeTabs({
   initialUser,
   initialItems,
   initialCursor,
+  initialTotal,
 }: {
   users: UserDirectoryEntry[];
   initialUser: UserDirectoryEntry | null;
   initialItems: ImageDTO[];
   initialCursor: string | null;
+  initialTotal?: number;
 }) {
-  const [open, setOpen] = useState(false);
+  // 通知里的「去交换图片审批」带 ?action=access，进来直接展开「申请与授权」弹窗
+  const search = useSearchParams();
+  const [open, setOpen] = useState(search.get("action") === "access");
   const pendingToMe = users.filter((u) => u.relation === "pendingToMe").length;
 
   return (
@@ -46,7 +51,13 @@ export function ExchangeTabs({
         </Button>
       </div>
 
-      <ExchangeView users={users} initialUser={initialUser} initialItems={initialItems} initialCursor={initialCursor} />
+      <ExchangeView
+        users={users}
+        initialUser={initialUser}
+        initialItems={initialItems}
+        initialCursor={initialCursor}
+        initialTotal={initialTotal}
+      />
 
       {/* 申请与授权弹窗：上方用户目录（发起/取消申请），下方审批收到的申请与撤销授权，各自带同款搜索框 */}
       <Dialog open={open} onOpenChange={setOpen}>
@@ -80,11 +91,13 @@ function ExchangeView({
   initialUser,
   initialItems,
   initialCursor,
+  initialTotal,
 }: {
   users: UserDirectoryEntry[];
   initialUser: UserDirectoryEntry | null;
   initialItems: ImageDTO[];
   initialCursor: string | null;
+  initialTotal?: number;
 }) {
   const [active, setActive] = useState<UserDirectoryEntry | null>(initialUser);
   const viewable = users.filter((u) => u.relation === "canViewThem");
@@ -118,6 +131,7 @@ function ExchangeView({
           username={active.name}
           initialItems={active.id === initialUser?.id ? initialItems : undefined}
           initialCursor={active.id === initialUser?.id ? initialCursor : undefined}
+          initialTotal={active.id === initialUser?.id ? initialTotal : undefined}
         />
       ) : (
         <EmptyState
@@ -134,14 +148,16 @@ function UserPane({
   username,
   initialItems,
   initialCursor,
+  initialTotal,
 }: {
   username: string;
   initialItems?: ImageDTO[];
   initialCursor?: string | null;
+  initialTotal?: number;
 }) {
   const { items, page, hasNext, totalPages, loading, gotoPage } = useCursorPager(
     { scope: "user", username },
-    { initialItems, initialCursor }
+    { initialItems, initialCursor, initialTotal }
   );
 
   if (loading && items.length === 0) return <GridSkeleton />;

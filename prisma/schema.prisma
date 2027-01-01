@@ -37,6 +37,26 @@ model User {
   sentAccessRequests     ImageAccessRequest[] @relation("accessRequestsSent")
   receivedAccessRequests ImageAccessRequest[] @relation("accessRequestsReceived")
   commentReplyTargets    PostComment[]        @relation("CommentReplyTarget")
+  notifications          Notification[]
+}
+
+// 站内通知（顶栏铃铛）：访问申请与审批结果、动态评论与回复、照片被管理员删除、图片审核结果等。
+// type 用字符串常量（与其它状态字段一致，便于后续扩展类型而不改库结构）
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String // 接收者
+  type      String // access_request 申请 | access_result 审批结果 | comment 评论 | reply 回复 | image_deleted 照片被删 | image_approved 审核通过
+  title     String
+  body      String?
+  link      String? // 点击后跳转的前端路径（如 /users、/feed、/images）
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // 铃铛未读数与下拉列表都按「接收者 + 是否已读 + 时间倒序」查
+  @@index([userId, readAt, createdAt])
+  @@index([userId, createdAt])
 }
 
 model Image {

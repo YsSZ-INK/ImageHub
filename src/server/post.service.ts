@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/api";
 import { isAdminRole } from "@/lib/roles";
 import { logActivity } from "@/server/audit.service";
+import { createNotification } from "@/server/notification.service";
 import { toDTO, clearAlbumCovers, invalidateImageView, type Viewer } from "@/server/image.service";
 import type { ImageDTO } from "@/server/image.service";
 import type { User, Image } from "@prisma/client";
@@ -143,6 +144,16 @@ export async function deletePost(postId: string, viewer: Viewer) {
   });
   if (!post) throw new AppError("动态不存在", 404);
   if (post.userId !== viewer.id && !isAdminRole(viewer.role)) throw new AppError("无权操作该动态", 403);
+  // 站内通知：动态被管理员删除时告诉作者（照片进回收站，可从回收站恢复）
+  if (post.userId !== viewer.id) {
+    void createNotification({
+      userId: post.userId,
+      type: "post_deleted",
+      title: "你的动态被管理员删除",
+      body: post.caption ? `动态「${post.caption.slice(0, 30)}」已被删除，照片已移入回收站` : "带图动态已被删除，照片已移入回收站",
+      link: "/feed",
+    });
+  }
   // images.postId 为 SetNull：先找出本动态的图片再删除动态
   const imgs = await prisma.image.findMany({
     where: { postId, deletedAt: null },
@@ -244,6 +255,29 @@ export async function addComment(
     "comment",
     `${replyToUserId ? "回复了" : "评论了"} ${post.user.id === viewer.id ? "自己的动态" : `${post.user.name} 的动态`}`
   );
+  // 站内通知：回复只发给「被回复的人」；普通评论发给动态作者。自己对自己不发，避免自己通知自己
+  const actorName = created.user.name;
+  const preview = text.length > 40 ? `${text.slice(0, 40)}…` : text;
+  if (replyToUserId) {
+    if (replyToUserId !== viewer.id) {
+      void createNotification({
+        userId: replyToUserId,
+        type: "reply",
+        title: "有人回复了你",
+        body: `${actorName}：${preview}`,
+        // 带锚点直达这条动态（feed 卡片上有 id="post-xxx"）
+        link: `/feed#post-${postId}`,
+      });
+    }
+  } else if (post.user.id !== viewer.id) {
+    void createNotification({
+      userId: post.user.id,
+      type: "comment",
+      title: "你的动态收到新评论",
+      body: `${actorName}：${preview}`,
+      link: `/feed#post-${postId}`,
+    });
+  }
   return {
     id: created.id,
     content: created.content,
@@ -260,6 +294,16 @@ export async function deleteComment(commentId: string, viewer: Viewer) {
   const c = await prisma.postComment.findUnique({ where: { id: commentId }, include: { user: { select: { name: true } } } });
   if (!c) throw new AppError("评论不存在", 404);
   if (c.userId !== viewer.id && !isAdminRole(viewer.role)) throw new AppError("只能删除自己的评论", 403);
+  // 站内通知：被管理员删掉评论的作者会收到提醒（自己删自己的不发）
+  if (c.userId !== viewer.id) {
+    void createNotification({
+      userId: c.userId,
+      type: "comment_deleted",
+      title: "你的评论被管理员删除",
+      body: `评论「${c.content.length > 30 ? `${c.content.slice(0, 30)}…` : c.content}」已被删除`,
+      link: `/feed#post-${c.postId}`,
+    });
+  }
   await prisma.postComment.delete({ where: { id: commentId } });
   await logActivity(viewer.id, "comment_delete", c.userId === viewer.id ? "删除了自己的评论" : `删除了 ${c.user.name} 的评论`);
 }
