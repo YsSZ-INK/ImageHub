@@ -146,7 +146,7 @@ export async function invalidateImageView(...ids: string[]) {
 
 // 清理该图片在本机产生的派生缓存（全部宽度/格式缩略图 + 原图磁盘缓存）。
 // 用于「不再对匿名开放」的场景（改私有、删除），避免本机缓存里长期留着已撤回的内容
-function purgeDerivedCaches(img: Pick<Image, "storage" | "storageKey">) {
+export function purgeDerivedCaches(img: Pick<Image, "storage" | "storageKey">) {
   for (const w of THUMB_WIDTHS) {
     for (const f of THUMB_FORMATS) invalidateThumb(thumbKey(img.storage, img.storageKey, w, f));
   }
@@ -167,6 +167,8 @@ export async function approveImage(id: string, viewer: Viewer): Promise<ImageDTO
 // ============ 上传（含配额、去重） ============
 // 默认相册「我的相册」：懒创建，未指定相册的上传自动归入
 export const MY_ALBUM_NAME = "我的相册";
+// 旧版本会自动给「我的相册」写一句默认说明；现在不再生成，存量数据在读取时也一并抹掉
+const LEGACY_MY_ALBUM_DESC = "上传的图片默认存放于此";
 
 // 上传可见性：默认私有（不进画廊）；友链 = 登录用户可见；公开 = 进画廊候选（普通用户仍需审核）
 export type UploadVisibility = "PRIVATE" | "UNLISTED" | "PUBLIC";
@@ -186,7 +188,6 @@ export async function ensureMyAlbum(userId: string) {
       name: MY_ALBUM_NAME,
       slug: makeSlug(MY_ALBUM_NAME),
       visibility: "PRIVATE",
-      description: "上传的图片默认存放于此",
     },
   });
 }
@@ -294,6 +295,30 @@ async function uploadOne(
 }
 
 // ============ 列表 ============
+// 日常记录页的「上传者」下拉：只列出真正发过动态照片的用户，附带各自照片数（按用户名聚合）
+export async function listPostUploaders(): Promise<{ name: string; count: number }[]> {
+  const rows = await prisma.image.groupBy({
+    by: ["userId"],
+    where: { postId: { not: null }, deletedAt: null },
+    _count: { _all: true },
+  });
+  if (rows.length === 0) return [];
+  const users = await prisma.user.findMany({
+    where: { id: { in: rows.map((r) => r.userId) } },
+    select: { id: true, name: true },
+  });
+  const nameById = new Map(users.map((u) => [u.id, u.name]));
+  const byName = new Map<string, number>();
+  for (const r of rows) {
+    const name = nameById.get(r.userId);
+    if (!name) continue;
+    byName.set(name, (byName.get(name) ?? 0) + r._count._all);
+  }
+  return [...byName.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => a.name.localeCompare(b.name, "zh"));
+}
+
 export type ListParams = {
   viewer: Viewer;
   scope: "gallery" | "mine" | "trash" | "album" | "user" | "admin";
@@ -793,5 +818,10 @@ export async function getAlbumForView(idOrSlug: string, viewer: Viewer) {
   if (!album) throw new AppError("相册不存在", 404);
   const isOwner = album.userId === viewer.id || isSuper(viewer.role);
   if (!isOwner && album.visibility !== "PUBLIC") throw new AppError("无权访问该相册", 403);
-  return { ...album, imageCount: album._count.images };
+  return {
+    ...album,
+    // 老数据里的默认说明不再显示（新建相册已不再写入）
+    description: album.description === LEGACY_MY_ALBUM_DESC ? null : album.description,
+    imageCount: album._count.images,
+  };
 }

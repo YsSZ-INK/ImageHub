@@ -166,37 +166,39 @@ export function AlbumDetailClient({
 
   return (
     <div className="space-y-4">
-      {/* 相册头部：信息 + 编辑 */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <Button asChild variant="outline" className="mb-2">
+      {/* 相册头部：返回靠左、编辑靠右，标题信息在下方 */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <Button asChild variant="outline" size="sm" className="-ml-2 h-8 text-xs">
             <Link href="/albums">
               <ChevronLeft className="h-4 w-4" /> 返回相册管理
             </Link>
           </Button>
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditOpen(true)}>
+            <Pencil className="h-4 w-4" /> 编辑相册
+          </Button>
+        </div>
+        <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-xl font-bold">
             {album.name}
             <VisibilityBadge visibility={album.visibility} />
           </h1>
           {album.ownerName && <p className="mt-0.5 text-xs text-muted-foreground">来自用户：{album.ownerName}</p>}
           {album.description && <p className="mt-1 text-sm text-muted-foreground">{album.description}</p>}
-          <p className="mt-0.5 text-xs text-muted-foreground">共 {album.imageCount} 张图片</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-          <Pencil className="h-4 w-4" /> 编辑相册
-        </Button>
       </div>
 
       {items.length === 0 && !loading ? (
         <EmptyState title="相册里还没有图片" description="在「我的图片」中批量选择图片并移动到该相册" />
       ) : (
         <>
-          {/* 批量操作栏：常驻显示，未选中时禁用操作 */}
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          {/* 选择与批量操作合成一条（与「我的图片」一致）：常驻显示，没有选中时批量按钮为灰态 */}
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-2 py-1.5">
             {/* 选中本页开关 + 已选计数合并为一个控件（与「我的图片」一致） */}
-            <label className="flex cursor-pointer items-center gap-2" title="勾选选中本页全部图片，取消勾选清除本页选中">
+            <label className="flex cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground" title="勾选选中本页全部图片，取消勾选清除本页选中">
               <input
                 type="checkbox"
+                className="h-3.5 w-3.5"
                 checked={items.length > 0 && items.every((i) => selected.has(i.id))}
                 onChange={(e) => {
                   if (e.target.checked) {
@@ -208,66 +210,93 @@ export function AlbumDetailClient({
                   }
                 }}
               />
-              <span className="text-sm text-muted-foreground">已选 {selected.size} 张</span>
+              已选 {selected.size} 张
             </label>
-            <Button size="sm" variant="outline" className="text-sm" disabled={selected.size === 0} onClick={() => setSelected(new Set())} title="清空当前选中">
-              取消全选
+            <span className="mx-0.5 h-4 w-px bg-border" />
+            <span className="px-1 text-xs text-muted-foreground">批量操作</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs"
+              disabled={batching || selected.size === 0}
+              onClick={batchRemove}
+            >
+              <FolderMinus className="h-4 w-4" /> 移出相册
             </Button>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="outline" disabled={batching || selected.size === 0} onClick={batchRemove}>
-                <FolderMinus className="h-4 w-4" /> 移出相册
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={batching || selected.size === 0}
-                onClick={() => setGallery(true)}
-                title="把选中图片设为公开（审核通过后进入公共画廊）"
-              >
-                <Images className="h-4 w-4" /> 进入画廊
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={batching || selected.size === 0}
-                onClick={() => setGallery(false)}
-                title="把选中图片设为私有，从公共画廊移出"
-              >
-                <ImageOff className="h-4 w-4" /> 移出画廊
-              </Button>
-              <Button size="sm" variant="outline" disabled={batching || selected.size === 0} onClick={openMove}>
-                <FolderPlus className="h-4 w-4" /> 移动相册
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={batching || selected.size === 0}>
-                    设置可见性 <ChevronDown className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem onClick={() => runBatch("visibility", { visibility: "PUBLIC" })}>
-                    公开（所有人可见）
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => runBatch("visibility", { visibility: "UNLISTED" })}>
-                    友链（登录任意账户即可看）
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => runBatch("visibility", { visibility: "PRIVATE" })}>
-                    私有（仅自己 · 不提供外链）
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button size="sm" variant="outline" disabled={batching || selected.size !== 1} onClick={() => setCover([...selected][0])}>
-                <ImageIcon className="h-4 w-4" /> 设为封面
-              </Button>
-              <Button size="sm" variant="destructive" disabled={batching || selected.size === 0} onClick={batchDelete}>
-                <Trash2 className="h-4 w-4" /> 删除
-              </Button>
-              {selected.size > 0 && (
-                <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="取消选择" onClick={() => setSelected(new Set())}>
-                  <X className="h-3.5 w-3.5" />
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs"
+              disabled={batching || selected.size === 0}
+              onClick={() => setGallery(true)}
+              title="把选中图片设为公开（审核通过后进入公共画廊）"
+            >
+              <Images className="h-4 w-4" /> 进入画廊
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs"
+              disabled={batching || selected.size === 0}
+              onClick={() => setGallery(false)}
+              title="把选中图片设为私有，从公共画廊移出"
+            >
+              <ImageOff className="h-4 w-4" /> 移出画廊
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs"
+              disabled={batching || selected.size === 0}
+              onClick={openMove}
+            >
+              <FolderPlus className="h-4 w-4" /> 移动相册
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="h-8 text-xs" disabled={batching || selected.size === 0}>
+                  设置可见性 <ChevronDown className="h-4 w-4" />
                 </Button>
-              )}
-            </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onClick={() => runBatch("visibility", { visibility: "PUBLIC" })}>
+                  公开（所有人可见）
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => runBatch("visibility", { visibility: "UNLISTED" })}>
+                  友链（登录任意账户即可看）
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => runBatch("visibility", { visibility: "PRIVATE" })}>
+                  私有（仅自己 · 不提供外链）
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs"
+              disabled={batching || selected.size !== 1}
+              onClick={() => setCover([...selected][0])}
+            >
+              <ImageIcon className="h-4 w-4" /> 设为封面
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              className="h-8 text-xs"
+              disabled={batching || selected.size === 0}
+              onClick={batchDelete}
+            >
+              <Trash2 className="h-4 w-4" /> 删除
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto h-8 text-xs"
+              disabled={batching || selected.size === 0}
+              onClick={() => setSelected(new Set())}
+            >
+              <X className="h-3.5 w-3.5" /> 取消选择
+            </Button>
           </div>
 
           {/* 带复选框的网格：视频用 <video> 取首帧并常驻播放键，图片走缩略图 */}
@@ -364,7 +393,7 @@ export function AlbumDetailClient({
                   {/* 上传者与时间：管理员查看他人相册（如「日常记录」）时显示图片来源 */}
                   {showUploader && (
                     <p className="truncate text-[0.65rem] text-white/80">
-                      上传者 {img.ownerName ?? "未知"} · {shortDate(img.createdAt)}
+                      用户 {img.ownerName ?? "未知"} · {shortDate(img.createdAt)}
                     </p>
                   )}
                 </div>
